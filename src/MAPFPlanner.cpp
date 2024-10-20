@@ -14,7 +14,8 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
 	// Instance instance(vm["map"].as<string>(), vm["agents"].as<string>(),
 	// 	vm["agentNum"].as<int>(), vm["agentIdx"].as<string>(),
 	// 	vm["rows"].as<int>(), vm["cols"].as<int>(), vm["obs"].as<int>(), vm["warehouseWidth"].as<int>());
-    Instance instance;
+ Instance instance;
+	std::cout<<"step 1";
     instance.my_map = env->map;
     instance.num_of_agents = env->num_of_agents;
     for (int i = 0; i < env->num_of_agents; i++) {
@@ -44,7 +45,7 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
 
     // use the remaining entry time limit (after task scheduling) for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = preprocess_time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
-    DefaultPlanner::initialize(limit, env);
+    // DefaultPlanner::initialize(limit, env);
     return;
 }
 

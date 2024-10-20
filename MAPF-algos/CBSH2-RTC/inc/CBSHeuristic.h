@@ -3,8 +3,7 @@
 #include "MDD.h"
 #include "RectangleReasoning.h"
 #include "CorridorReasoning.h"
-
-enum heuristics_type { NONE, CG, DG, WDG, STRATEGY_COUNT };
+#include "HeuristicTypes.h"
 
 
 typedef unordered_map<DoubleConstraintsHasher, int, DoubleConstraintsHasher::Hasher, DoubleConstraintsHasher::EqNode> HTable;

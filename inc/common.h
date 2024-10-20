@@ -12,7 +12,7 @@
 #include <boost/unordered_map.hpp>
 #include <boost/tokenizer.hpp>
 #include "nlohmann/json.hpp"
-
+#include "HeuristicTypes.h"
 using boost::heap::fibonacci_heap;
 using boost::heap::compare;
 using boost::unordered_set;
@@ -41,7 +41,6 @@ using std::priority_queue;
 //typedef confilctGraph_t::vertex_descriptor vertex_t;
 //typedef confilctGraph_t::edge_descriptor edge_t;
 
-enum heuristics_type { NONE, CG, DG, WDG, STRATEGY_COUNT };
 
 typedef tuple<int, int, int, int, bool> Constraint;
 typedef tuple<int, int, int, int, int> Conflict;
