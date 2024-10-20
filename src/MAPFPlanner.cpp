@@ -4,10 +4,44 @@
 //default planner includes
 #include "planner.h"
 #include "const.h"
-
+#include "CBS.h"
 
 void MAPFPlanner::initialize(int preprocess_time_limit)
 {
+    ///////////////////////////////////////////////////////////////////////////
+	/// load the instance
+    //////////////////////////////////////////////////////////////////////
+	// Instance instance(vm["map"].as<string>(), vm["agents"].as<string>(),
+	// 	vm["agentNum"].as<int>(), vm["agentIdx"].as<string>(),
+	// 	vm["rows"].as<int>(), vm["cols"].as<int>(), vm["obs"].as<int>(), vm["warehouseWidth"].as<int>());
+    Instance instance;
+    instance.my_map = env->map;
+    instance.num_of_agents = env->num_of_agents;
+    for (int i = 0; i < env->num_of_agents; i++) {
+        instance.start_locations.push_back(env->curr_states[i].location);
+        instance.goal_locations.push_back(env->goal_locations[i].front().first);
+    }
+	// srand(vm["seed"].as<int>());
+
+	int runs = 1;
+
+
+	//////////////////////////////////////////////////////////////////////
+	/// initialize the solver
+    //////////////////////////////////////////////////////////////////////
+	CBS cbs(instance, false, 0);
+	cbs.setPrioritizeConflicts(true);
+	cbs.setDisjointSplitting(true);
+	cbs.setBypass(true);
+	cbs.setRectangleReasoning(rectangle_strategy::GR);
+	cbs.setCorridorReasoning(corridor_strategy::GC);
+	cbs.setHeuristicType(heuristics_type::WDG);
+	cbs.setTargetReasoning(true);
+	cbs.setMutexReasoning(false);
+	cbs.setSavingStats(true);
+	cbs.setNodeLimit(MAX_NODES);
+
+
     // use the remaining entry time limit (after task scheduling) for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = preprocess_time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
     DefaultPlanner::initialize(limit, env);

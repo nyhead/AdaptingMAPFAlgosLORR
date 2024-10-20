@@ -26,10 +26,11 @@ ENDIF()
 include_directories("inc")
 
 # default planner
-include_directories("default_planner")
+include_directories("default_planner" "MAPF-algos/CBSH2-RTC/inc")
 
-file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp")
+include_directories("MAPF-algos/CBSH2-RTC/inc")
 
+file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/CBSH2-RTC/src/*.cpp")
 
 # Find Boost
 ADD_DEFINITIONS(-DBOOST_LOG_DYN_LINK)
