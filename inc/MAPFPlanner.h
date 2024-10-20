@@ -2,8 +2,8 @@
 #include <ctime>
 #include "SharedEnv.h"
 #include "ActionModel.h"
-
-
+#include "CBS.h"
+#undef MAX_TIMESTEP
 class MAPFPlanner
 {
 public:
