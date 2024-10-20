@@ -6,43 +6,43 @@
 
 int RANDOM_WALK_STEPS = 100000;
 
-Instance::Instance(const string& map_fname, const string& agent_fname, 
-	int num_of_agents, const string& agent_indices, 
-	int num_of_rows, int num_of_cols, int num_of_obstacles, int warehouse_width):
-	map_fname(map_fname), agent_fname(agent_fname), num_of_agents(num_of_agents),  agent_indices(agent_indices)
-{
-	bool succ = loadMap();
-	if (!succ)
-	{
-		if (num_of_rows > 0 && num_of_cols > 0 && num_of_obstacles >= 0 && 
-			num_of_obstacles < num_of_rows * num_of_cols) // generate random grid
-		{
-			generateConnectedRandomGrid(num_of_rows, num_of_cols, num_of_obstacles);
-			saveMap();
-		}
-		else
-		{
-			cerr << "Map file " << map_fname << " not found." << endl;
-			exit(-1);
-		}
-	}
-
-	succ = loadAgents();
-	if (!succ)
-	{
-		if (num_of_agents > 0)
-		{
-			generateRandomAgents(warehouse_width);
-			saveAgents();
-		}
-		else
-		{
-			cerr << "Agent file " << agent_fname << " not found." << endl;
-			exit(-1);
-		}
-	}
-
-}
+// Instance::Instance(const string& map_fname, const string& agent_fname,
+// 	int num_of_agents, const string& agent_indices,
+// 	int num_of_rows, int num_of_cols, int num_of_obstacles, int warehouse_width):
+// 	map_fname(map_fname), agent_fname(agent_fname), num_of_agents(num_of_agents),  agent_indices(agent_indices)
+// {
+// 	bool succ = loadMap();
+// 	if (!succ)
+// 	{
+// 		if (num_of_rows > 0 && num_of_cols > 0 && num_of_obstacles >= 0 &&
+// 			num_of_obstacles < num_of_rows * num_of_cols) // generate random grid
+// 		{
+// 			generateConnectedRandomGrid(num_of_rows, num_of_cols, num_of_obstacles);
+// 			saveMap();
+// 		}
+// 		else
+// 		{
+// 			cerr << "Map file " << map_fname << " not found." << endl;
+// 			exit(-1);
+// 		}
+// 	}
+//
+// 	succ = loadAgents();
+// 	if (!succ)
+// 	{
+// 		if (num_of_agents > 0)
+// 		{
+// 			generateRandomAgents(warehouse_width);
+// 			saveAgents();
+// 		}
+// 		else
+// 		{
+// 			cerr << "Agent file " << agent_fname << " not found." << endl;
+// 			exit(-1);
+// 		}
+// 	}
+//
+// }
 
 
 int Instance::randomWalk(int curr, int steps) const

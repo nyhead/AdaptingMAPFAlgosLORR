@@ -46,7 +46,7 @@ IF(PYTHON)
     find_package(pybind11 REQUIRED)
     set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ version selection")
 
-     # check if python/tmp exists, raise an error if it does not
+    # check if python/tmp exists, raise an error if it does not
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/python/tmp")
         message(FATAL_ERROR "Track is not configured for python bindings. Please run python/set_track.bash <combined|planner|scheduler> to configure the track before compiling.")
     endif()
@@ -54,7 +54,7 @@ IF(PYTHON)
     include_directories("python/tmp")
 
     pybind11_add_module(MAPF "./src/Grid.cpp"   "./src/States.cpp" "./python/tmp/MAPFbinding.cpp")
-    target_link_libraries(MAPF PRIVATE ) 
+    target_link_libraries(MAPF PRIVATE )
 
     file(GLOB PY_SOURCES "python/tmp/*.cpp")
     list(FILTER PY_SOURCES EXCLUDE REGEX ".*python/MAPFbinding\.cpp")
@@ -70,7 +70,7 @@ IF(PYTHON)
 
 ELSE()
     message(STATUS "Python support is disabled")
-    
+
 
     add_executable(lifelong ${SOURCES} )
     target_link_libraries(lifelong ${Boost_LIBRARIES})
@@ -79,19 +79,16 @@ ENDIF()
 
 
 add_custom_target(clean_all
-    COMMAND ${CMAKE_BUILD_TOOL} clean
-    COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/CMakeCache.txt
-    COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/lifelong
-    COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/build
-    COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/*.so
+        COMMAND ${CMAKE_BUILD_TOOL} clean
+        COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/CMakeCache.txt
+        COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/lifelong
+        COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/build
+        COMMAND ${CMAKE_COMMAND} -E remove ${CMAKE_BINARY_DIR}/*.so
 )
 
 
 set_directory_properties(PROPERTIES ADDITIONAL_MAKE_CLEAN_FILES
-    "${CMAKE_BINARY_DIR}/lifelong;
+        "${CMAKE_BINARY_DIR}/lifelong;
      ${CMAKE_BINARY_DIR}/build;
      ${CMAKE_BINARY_DIR}/*.so"
 )
-
-
-
