@@ -8,7 +8,6 @@ class MAPFPlanner
 {
 public:
     SharedEnvironment* env;
-
 	MAPFPlanner(SharedEnvironment* env): env(env){};
     MAPFPlanner(){env = new SharedEnvironment();};
 	virtual ~MAPFPlanner(){delete env;};
