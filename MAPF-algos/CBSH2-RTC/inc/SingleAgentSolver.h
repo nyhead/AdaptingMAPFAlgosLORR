@@ -102,7 +102,9 @@ public:
 		start_location(instance.start_locations[agent]),
 		goal_location(instance.goal_locations[agent])
 	{
+		std::cout << "Single Agent SOlver initializer" << std::endl;
 		compute_heuristics();
+		std::cout << "Compute heurestic done" << std::endl;
 	}
 
 	virtual ~SingleAgentSolver() {}
