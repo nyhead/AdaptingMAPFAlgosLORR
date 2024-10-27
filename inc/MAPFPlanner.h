@@ -18,4 +18,5 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 
+	bool check = false;
 };
