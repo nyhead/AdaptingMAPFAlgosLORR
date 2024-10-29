@@ -156,7 +156,7 @@ void MAPFPlanner::getActions(vector<Action> & actions)
 			{
 				orientation = 3;
 			}
-
+			// env->curr_states[i].orientation = orientation;
 			int orientationDiff = orientation - env->curr_states[i].orientation;
 			std::cout << "orientationDiff"  << orientationDiff << std::endl;
 			if (orientationDiff == 0)
