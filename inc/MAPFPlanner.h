@@ -10,8 +10,8 @@ public:
     SharedEnvironment* env;
 	MAPFPlanner(SharedEnvironment* env): env(env){};
     MAPFPlanner(){env = new SharedEnvironment();};
-	virtual ~MAPFPlanner(){delete env;};
-
+	virtual ~MAPFPlanner() {delete env;};
+	void getActions(vector<Action> & actions);
 
     virtual void initialize(int preprocess_time_limit);
 
@@ -19,4 +19,9 @@ public:
     virtual void plan(int time_limit, std::vector<Action> & plan);
 
 	bool check = false;
+	vector<SingleAgentSolver*> search_engines;
+	int CBS_TIMESTEP = 0;
+	// CBS cbs;
+	vector<std::list<std::pair<int, int>>::iterator> agent_timesteps;
+	vector<list<std::pair<int, int>>> paths;
 };

@@ -54,7 +54,7 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		cbs.setRectangleReasoning(rectangle_strategy::GR);
 		cbs.setCorridorReasoning(corridor_strategy::GC);
 		cbs.setHeuristicType(heuristics_type::WDG);
-		cbs.setTargetReasoning(false);
+		cbs.setTargetReasoning(true);
 		cbs.setMutexReasoning(false);
 		cbs.setSavingStats(true);
 		cbs.setNodeLimit(MAX_NODES);
@@ -83,13 +83,80 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		//////////////////////////////////////////////////////////////////////
 
 		if (cbs.solution_found)
+		{
 			cbs.savePaths("paths.txt");
-		cbs.clearSearchEngines();
-		std::cout <<"bbbbbbb" << std::endl;
-
+			// paths = cbs.paths;
+			// search_engines = cbs.search_engines;
+		}
+		// getActions(actions);
 		check = true;
 	}
 
+	// actions = vector<Action>(env->curr_states.size(), Action::FW);
     // DefaultPlanner::plan(limit, actions, env);
     return;
+}
+
+void MAPFPlanner::getActions(vector<Action> & actions)
+{
+
+	actions = vector<Action>(env->curr_states.size(), Action::FW);
+	for (int i = 0; i <env->num_of_agents; i++)
+	{
+
+		if (CBS_TIMESTEP + 1  < paths[i]->size())
+		{
+
+			auto t = paths[i]->at(CBS_TIMESTEP);
+			auto tNext = paths[i]->at(CBS_TIMESTEP + 1);
+
+			int ax = search_engines[0]->instance.getRowCoordinate(t.location);
+			std::cout<< "getting actions" << CBS_TIMESTEP << std::endl;
+			int ay = search_engines[0]->instance.getColCoordinate(t.location);
+
+			int bx = search_engines[0]->instance.getRowCoordinate(tNext.location);
+			int by = search_engines[0]->instance.getColCoordinate(tNext.location);
+
+			int xdiff = bx - ax;
+			int ydiff = by - ay;
+
+			int orientation = 5;  // 0:east, 1:south, 2:west, 3:north
+			std::cout<< "xdiff = " << xdiff << std::endl;
+			if (xdiff == 1 && ydiff == 0)
+			{
+				orientation = 0;
+			} else if (xdiff == 0 && ydiff == 1)
+			{
+				orientation = 1;
+			} else if (xdiff == -1 && ydiff == 0)
+			{
+				orientation = 2;
+			} else if (xdiff == 0 && ydiff == -1)
+			{
+				orientation = 3;
+			}
+
+			// Code taken from 8551repo
+			int orientationDiff = orientation - env->curr_states[i].orientation;
+			std::cout << "orientationDiff"  << orientationDiff << std::endl;
+			if (orientationDiff == 0)
+			{
+				std::cout << "FW" << std::endl;
+				actions[i] = Action::FW;
+			}
+			else if (orientationDiff == 1 || orientationDiff == -3)
+			{
+				std::cout << "CR" << std::endl;
+				actions[i] = Action::CR; // Clockwise rotation
+			}
+			else if (orientationDiff == -1 || orientationDiff == 3)
+			{
+				std::cout << "CCR" << std::endl;
+				actions[i] = Action::CCR; // Counter clockwise rotation
+			}
+			// Path cannot result in orientation diff of 2 since it would represent that as two 90-degree rotations
+			// CBS_TIMESTEP++;
+
+		}
+	}
 }
