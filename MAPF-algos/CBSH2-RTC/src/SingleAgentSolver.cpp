@@ -28,7 +28,7 @@ void SingleAgentSolver::compute_heuristics()
 			}
 		};  // used by OPEN (heap) to compare nodes (top of the heap has min f-val, and then highest g-val)
 	};
-	std::cout << instance.map_size << std::endl;
+	// std::cout << instance.map_size << std::endl;
 	my_heuristic.resize(instance.map_size, MAX_TIMESTEP);
 
 	// generate a heap that can save nodes (and a open_handle)
@@ -39,7 +39,7 @@ void SingleAgentSolver::compute_heuristics()
 	my_heuristic[goal_location] = 0;
 
 	heap.push(root);  // add root to heap
-	std::cout << "Single Agent SOlver 1" << std::endl;
+	// std::cout << "Single Agent SOlver 1" << std::endl;
 
 	while (!heap.empty())
 	{

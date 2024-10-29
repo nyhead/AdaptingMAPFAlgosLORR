@@ -44,6 +44,8 @@ public:
 	double min_f_val;
 	double focal_list_threshold;
 
+	vector<CBSCommonNamespace::Path*> paths;
+	vector < SingleAgentSolver* > search_engines;  // used to find (single) agents' paths and mdd
 	/////////////////////////////////////////////////////////////////////////////////////////
 	// set params
 	void setHeuristicType(heuristics_type h) {heuristic_helper.type = h; }
@@ -111,10 +113,10 @@ private:
 	int num_of_agents;
 
 
-	vector<CBSCommonNamespace::Path*> paths;
+
 	vector<CBSCommonNamespace::Path> paths_found_initially;  // contain initial paths found
 	// vector<MDD*> mdds_initially;  // contain initial paths found
-	vector < SingleAgentSolver* > search_engines;  // used to find (single) agents' paths and mdd
+
 
 
 	// high level search
