@@ -45,10 +45,10 @@ void SingleAgentSolver::compute_heuristics()
 	{
 		Node curr = heap.top();
 		heap.pop();
-		std::cout << instance.my_map[curr.location+1] << std::endl;
-		std::cout << instance.my_map[curr.location-1] << std::endl;
-		std::cout << instance.my_map[curr.location+32] << std::endl;
-		std::cout << instance.my_map[curr.location-32] << std::endl;
+		// std::cout << instance.my_map[curr.location+1] << std::endl;
+		// std::cout << instance.my_map[curr.location-1] << std::endl;
+		// std::cout << instance.my_map[curr.location+32] << std::endl;
+		// std::cout << instance.my_map[curr.location-32] << std::endl;
 		for (int next_location : instance.getNeighbors(curr.location))
 		{
 

@@ -41,12 +41,12 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		}
 
 		int runs = 1;
-		std::cout << "1" << std::endl;
+		// std::cout << "1" << std::endl;
 
 		//////////////////////////////////////////////////////////////////////
 		/// initialize the solver
 		//////////////////////////////////////////////////////////////////////
-		std::cout << "2" << std::endl;
+		// std::cout << "2" << std::endl;
 		CBS cbs(instance, true, 1);
 		cbs.setPrioritizeConflicts(true);
 		cbs.setDisjointSplitting(true);
@@ -85,18 +85,31 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		if (cbs.solution_found)
 		{
 			cbs.savePaths("paths.txt");
-			// paths = cbs.paths;
-			// search_engines = cbs.search_engines;
+			paths = std::vector< std::list<std::pair<int,int>>>(env->num_of_agents);
+			agent_timesteps = std::vector<std::list<std::pair<int, int>>::iterator>(env->num_of_agents);
+			for (int i = 0; i < env->num_of_agents; i++) {
+				for (int j = 0; j < cbs.paths[i]->size(); j++) {
+					auto t = cbs.paths[i]->at(j);
+					// std::cout << "getting actions" << std::endl;
+
+
+					paths[i].emplace_back(
+					cbs.search_engines[0]->instance.getRowCoordinate(t.location),cbs.search_engines[0]->instance.getColCoordinate(t.location)
+					);
+				}
+				agent_timesteps[i] = paths[i].begin();
+			}
+			past_locs = std::vector< std::pair<int,Action> >(env->num_of_agents, std::pair<int,Action>(0,Action::W));
+
 		}
-		// getActions(actions);
+
+
 		check = true;
 	}
+	getActions(actions);
 
-	// actions = vector<Action>(env->curr_states.size(), Action::FW);
-    // DefaultPlanner::plan(limit, actions, env);
     return;
 }
-
 void MAPFPlanner::getActions(vector<Action> & actions)
 {
 
@@ -104,24 +117,32 @@ void MAPFPlanner::getActions(vector<Action> & actions)
 	for (int i = 0; i <env->num_of_agents; i++)
 	{
 
-		if (CBS_TIMESTEP + 1  < paths[i]->size())
+		if (past_locs[i].first == env->curr_states[i].location && past_locs[i].second == Action::FW)
 		{
+			std::cout << "AGENT DID NOT MOVE DESPITE FORWARD ACTION AND CORRECT ORIENTATION" << std::endl;
+		}
 
-			auto t = paths[i]->at(CBS_TIMESTEP);
-			auto tNext = paths[i]->at(CBS_TIMESTEP + 1);
 
-			int ax = search_engines[0]->instance.getRowCoordinate(t.location);
-			std::cout<< "getting actions" << CBS_TIMESTEP << std::endl;
-			int ay = search_engines[0]->instance.getColCoordinate(t.location);
+		auto nextit = agent_timesteps[i];
+		std::advance(nextit,1);
+		if (nextit!= paths[i].end())
+		{
+			std::cout << "agent " << env->curr_states.at(i).location << std::endl;
+			int ax = agent_timesteps[i]->first;
+			int ay = agent_timesteps[i]->second;
 
-			int bx = search_engines[0]->instance.getRowCoordinate(tNext.location);
-			int by = search_engines[0]->instance.getColCoordinate(tNext.location);
+			int bx = nextit->first;
+			int by = nextit->second;
+
+
+			std::cout << "agent " << i << " lo_curr: " << ax << "," << ay << std::endl;
+			std::cout << "agent " << i << " lo_next: " << bx << "," << by << std::endl;
 
 			int xdiff = bx - ax;
 			int ydiff = by - ay;
-
 			int orientation = 5;  // 0:east, 1:south, 2:west, 3:north
-			std::cout<< "xdiff = " << xdiff << std::endl;
+			// std::cout<< "xdiff = " << xdiff << std::endl;
+			std::cout<< "agent orientation" << env->curr_states[i].orientation << std::endl;
 			if (xdiff == 1 && ydiff == 0)
 			{
 				orientation = 0;
@@ -136,13 +157,13 @@ void MAPFPlanner::getActions(vector<Action> & actions)
 				orientation = 3;
 			}
 
-			// Code taken from 8551repo
 			int orientationDiff = orientation - env->curr_states[i].orientation;
 			std::cout << "orientationDiff"  << orientationDiff << std::endl;
 			if (orientationDiff == 0)
 			{
 				std::cout << "FW" << std::endl;
 				actions[i] = Action::FW;
+				agent_timesteps[i] = nextit;
 			}
 			else if (orientationDiff == 1 || orientationDiff == -3)
 			{
@@ -154,9 +175,9 @@ void MAPFPlanner::getActions(vector<Action> & actions)
 				std::cout << "CCR" << std::endl;
 				actions[i] = Action::CCR; // Counter clockwise rotation
 			}
-			// Path cannot result in orientation diff of 2 since it would represent that as two 90-degree rotations
-			// CBS_TIMESTEP++;
-
+			past_locs[i] = std::pair<int, Action>(env->curr_states.at(i).location, actions[i]);
+			std::cout << endl;
 		}
+
 	}
 }

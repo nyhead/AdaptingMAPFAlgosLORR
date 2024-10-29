@@ -1089,17 +1089,17 @@ CBS::CBS(const Instance& instance, bool sipp, int screen) :
 		corridor_helper(search_engines, initial_constraints),
 		heuristic_helper(instance.getDefaultNumberOfAgents(), paths, search_engines, initial_constraints, mdd_helper)
 {
-	std::cout << "CBS INITIALIZER start" << std::endl;
+	// std::cout << "CBS INITIALIZER start" << std::endl;
 	clock_t t = clock();
 	initial_constraints.resize(num_of_agents,
 							   ConstraintTable(instance.num_of_cols, instance.map_size));
 
 	search_engines.resize(num_of_agents);
-	std::cout << "CBS INITIALIZER 1" << std::endl;
+	// std::cout << "CBS INITIALIZER 1" << std::endl;
 	runtime_preprocessing = (double) (clock() - t) / CLOCKS_PER_SEC;
 	for (int i = 0; i < num_of_agents; i++)
 	{
-		std::cout << "CBS INITIALIZER 2" << std::endl;
+		// std::cout << "CBS INITIALIZER 2" << std::endl;
 		if (sipp)
 			search_engines[i] = new SIPP(instance, i);
 		else
