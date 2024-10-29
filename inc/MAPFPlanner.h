@@ -19,9 +19,10 @@ public:
     virtual void plan(int time_limit, std::vector<Action> & plan);
 
 	bool check = false;
-	vector<SingleAgentSolver*> search_engines;
+
 	int CBS_TIMESTEP = 0;
 	// CBS cbs;
 	vector<std::list<std::pair<int, int>>::iterator> agent_timesteps;
 	vector<list<std::pair<int, int>>> paths;
+	vector<std::pair<int, Action>> past_locs;
 };
