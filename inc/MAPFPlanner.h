@@ -17,7 +17,7 @@ public:
 
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
-
+	void CBSplan(int limit, std::vector<Action> & actions);
 	bool check = false;
 
 	int CBS_TIMESTEP = 0;
