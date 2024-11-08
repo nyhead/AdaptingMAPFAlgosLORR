@@ -184,17 +184,20 @@ void MAPFPlanner::getActions(vector<Action> & actions)
 			if (orientationDiff == 0)
 			{
 				std::cout << "FW" << std::endl;
-				if (vertex_occupied.count(target_location) == 1)
-				{
-					actions[i] = Action::W;
-					target_location = ay * env->rows + ax;
+				// if (vertex_occupied.count(target_location) == 1)
+				// {
+				// 	actions[i] = Action::W;
+				// 	target_location = ay * env->rows + ax;
 
-				} else
-				{
-					actions[i] = Action::FW;
-					vertex_occupied.erase(env->curr_states[i].location);
-					agent_timesteps[i] = nextit;
-				}
+				// } else
+				// {
+				// 	actions[i] = Action::FW;
+				// 	vertex_occupied.erase(env->curr_states[i].location);
+				// 	agent_timesteps[i] = nextit;
+				// }
+				actions[i] = Action::FW;
+				// vertex_occupied.erase(env->curr_states[i].location);
+				agent_timesteps[i] = nextit;
 
 			}
 			else if (orientationDiff == 1 || orientationDiff == -3)
