@@ -142,11 +142,15 @@ void MAPFPlanner::getActions(vector<Action> & actions)
 
 		auto nextit = agent_timesteps[i];
 
-		std::cout << "currentit" << agent_timesteps[i]->first << " " << agent_timesteps[i]->second << std::endl;
-		std::cout << "nextit" << nextit->first << " " << nextit->second << std::endl;
-		if (agent_timesteps[i] != paths[i].end())
+		std::cout << "currentit" << agent_timesteps[i]->first*env->rows +agent_timesteps[i]->second << std::endl;
+		std::cout << "end of path" << paths[i].end()->first << paths[i].end()->second << std::endl;
+		std::advance(nextit,1);
+		auto actual_end = paths[i].end();
+		actual_end--;
+		std::cout << "end of path" << actual_end->first << actual_end->second << std::endl;
+		if (env->curr_states.at(i).location != env->goal_locations[i].front().first)
 		{
-			std::advance(nextit,1);
+			std::cout << "nextit" << nextit->first << " " << nextit->second << std::endl;
 			std::cout << "goal location" << env->goal_locations[i].front().first << std::endl;
 
 			std::cout << "agent " << env->curr_states.at(i).location << std::endl;
