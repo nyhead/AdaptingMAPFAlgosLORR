@@ -1,0 +1,8 @@
+{
+  "mapFile": "maps/adg-3-3.map",
+  "agentFile": "agents/adg-3-3.agents",
+  "teamSize": 2,
+  "taskFile": "tasks/adg-3-3.tasks",
+  "numTasksReveal": 1.5,
+  "version": "2024 LoRR"
+}
