@@ -55,7 +55,7 @@ for example:
 ```shell
 ./build/lifelong --inputFile ./example_problems/random.domain/random_32_32_20_100.json -o test.json
 ```
-
+python3 ../PlanViz/script/run.py --map example_problems/random.domain/maps/random-32-32-20.map --plan test.json --grid --aid --tid
 more info on help:
 ```shell
 ./build/lifelong --help

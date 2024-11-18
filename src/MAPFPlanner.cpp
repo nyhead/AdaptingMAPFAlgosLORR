@@ -137,17 +137,28 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
     actions = vector<Action>(env->curr_states.size(), Action::W);
     for (int i = 0; i < env->num_of_agents; i++)
     {
+        if (i == 1) std::cout << "AGENT 1 real curr loc" << env->curr_states[i].location << "\t";
         if (adg->past_locs[i] >= (*adg)[i].size()) {
-            return;
+            continue;
+        } else {
+            if (i == 1)  std::cout << "AGENT 1 has to go next? " << "yes" << "\t";
         }
+
+
         auto& plan = (*adg)[i];
         std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
+        // if (node->status == ADG_namespace::node_status::COMPLETED) std::cout << "already complete" <<std::endl;
+        if (i == 1) {
+            std::cout << "AGENT 1 current loc: " << node->start.first << ',' << node ->start.second << "\t";
+            std::cout << "AGENT 1 past loc: " << adg->past_locs[i] << "\t";
+        }
 
         node->status = ADG_namespace::node_status::ONGOING;
         Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
         for (auto dependency : node->edges) {
             if (dependency->status == ADG_namespace::node_status::ONGOING) {
                 action = action == Action::FW ? Action::W : action;
+                std::cout << "there is a dependency that is ongoing" << std::endl;
                 break;
             }
         }
@@ -162,9 +173,14 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
         }
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
-            if (adg->past_locs[i] < (*adg)[i].size()) {
-                adg->past_locs[i]++;
-            }
+            // if (adg->past_locs[i] < (*adg)[i].size()) {
+            // }
+            adg->past_locs[i]++;
+        }
+
+        if (i == 1) {
+            std::cout << "AGENT 1 action: " << action << "\t";
+            std::cout << "AGENT 1 NEW past loc: " << adg->past_locs[i] << std::endl;
         }
         actions[i] = action;
     }
