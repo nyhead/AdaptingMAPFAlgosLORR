@@ -137,18 +137,19 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
     actions = vector<Action>(env->curr_states.size(), Action::W);
     for (int i = 0; i < env->num_of_agents; i++)
     {
-        if (i == 1) std::cout << "AGENT 1 real curr loc" << env->curr_states[i].location << "\t";
+        int j = -1;
+        if (i == j) std::cout << "AGENT 1 real curr loc" << env->curr_states[i].location << "\t";
         if (adg->past_locs[i] >= (*adg)[i].size()) {
             continue;
         } else {
-            if (i == 1)  std::cout << "AGENT 1 has to go next? " << "yes" << "\t";
+            if (i == j)  std::cout << "AGENT 1 has to go next? " << "yes" << "\t";
         }
 
 
         auto& plan = (*adg)[i];
         std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
         // if (node->status == ADG_namespace::node_status::COMPLETED) std::cout << "already complete" <<std::endl;
-        if (i == 1) {
+        if (i == j) {
             std::cout << "AGENT 1 current loc: " << node->start.first << ',' << node ->start.second << "\t";
             std::cout << "AGENT 1 past loc: " << adg->past_locs[i] << "\t";
         }
@@ -178,7 +179,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
             adg->past_locs[i]++;
         }
 
-        if (i == 1) {
+        if (i == j) {
             std::cout << "AGENT 1 action: " << action << "\t";
             std::cout << "AGENT 1 NEW past loc: " << adg->past_locs[i] << std::endl;
         }
