@@ -126,6 +126,7 @@ void MAPFPlanner::CBSplan(int limit, std::vector<Action>& actions)
         // adg.print();
         adg = std::make_shared<ADG_namespace::ADG>(paths);
         check = true;
+        adg->print();
     }
 
     getActions(actions, adg);
@@ -165,6 +166,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
                 adg->past_locs[i]++;
             }
         }
+        actions[i] = action;
     }
 }
 
