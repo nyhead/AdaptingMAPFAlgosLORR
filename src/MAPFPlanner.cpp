@@ -121,118 +121,116 @@ void MAPFPlanner::CBSplan(int limit, std::vector<Action>& actions)
             past_locs = std::vector<std::pair<int, Action>>(env->num_of_agents, std::make_pair(0, Action::W));
             cbs.clearSearchEngines();
         }
-
+        // ADG_namespace::ADG adg(paths);
+        // adg_p = &adg;
+        // adg.print();
+        adg = std::make_shared<ADG_namespace::ADG>(paths);
         check = true;
     }
 
-    getActions(actions);
+    getActions(actions, adg);
 }
 
-void MAPFPlanner::getActions(vector<Action>& actions)
+void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namespace::ADG> adg)
 {
     actions = vector<Action>(env->curr_states.size(), Action::W);
     for (int i = 0; i < env->num_of_agents; i++)
     {
-        BOOST_LOG_TRIVIAL(debug) << "Current timestep: " << env->curr_timestep;
-
-        // If the agent didn't move despite a forward action and correct orientation
-        // if (past_locs[i].first == env->curr_states[i].location && past_locs[i].second == Action::FW)
-        // {
-        //     actions[i] = Action::FW;
-        //     BOOST_LOG_TRIVIAL(warning) << "Agent orientation when failed: " << env->curr_states[i].orientation;
-        //     BOOST_LOG_TRIVIAL(warning) << "Agent did not move despite forward action and correct orientation";
-        //     continue;
-        // }
-
-        auto nextit = agent_timesteps[i];
-
-        BOOST_LOG_TRIVIAL(debug) << "Current location index: " << agent_timesteps[i]->first * env->rows + agent_timesteps[i]->second;
-        BOOST_LOG_TRIVIAL(debug) << "End of path: " << paths[i].end()->first << ", " << paths[i].end()->second;
-
-        auto actual_end = paths[i].end();
-        actual_end--;
-        BOOST_LOG_TRIVIAL(debug) << "Actual end of path: " << actual_end->first << ", " << actual_end->second;
-
-        if (env->curr_states.at(i).location != env->goal_locations[i].front().first)
-        {
-            BOOST_LOG_TRIVIAL(debug) << "Next location: " << nextit->first << ", " << nextit->second;
-            BOOST_LOG_TRIVIAL(debug) << "Goal location: " << env->goal_locations[i].front().first;
-
-            BOOST_LOG_TRIVIAL(debug) << "Agent current location: " << env->curr_states.at(i).location;
-            int ay = agent_timesteps[i]->first;
-            int ax = agent_timesteps[i]->second;
-
-            int by = nextit->first;
-            int bx = nextit->second;
-
-            BOOST_LOG_TRIVIAL(debug) << "Agent " << i << " current location: (" << ax << ", " << ay << "), "
-                                     << env->map[env->curr_states.at(i).location];
-            BOOST_LOG_TRIVIAL(debug) << "Agent " << i << " next location: (" << bx << ", " << by << "), "
-                                     << env->map[by * 32 + bx];
-
-            int xdiff = bx - ax;
-            int ydiff = by - ay;
-            int orientation = 5; // 0:east, 1:south, 2:west, 3:north
-            BOOST_LOG_TRIVIAL(debug) << "xdiff = " << xdiff;
-            BOOST_LOG_TRIVIAL(debug) << "Agent orientation: " << env->curr_states[i].orientation;
-
-            if (xdiff == 1 && ydiff == 0)
-            {
-                orientation = 0;
-            }
-            else if (xdiff == 0 && ydiff == 1)
-            {
-                orientation = 1;
-            }
-            else if (xdiff == -1 && ydiff == 0)
-            {
-                orientation = 2;
-            }
-            else if (xdiff == 0 && ydiff == -1)
-            {
-                orientation = 3;
-            }
-            int orientationDiff = orientation - env->curr_states[i].orientation;
-            int target_location = by * env->rows + bx;
-            BOOST_LOG_TRIVIAL(debug) << "Orientation difference: " << orientationDiff;
-
-            if (orientationDiff == 0)
-            {
-                BOOST_LOG_TRIVIAL(debug) << "Action: Move Forward";
-                actions[i] = Action::FW;
-                agent_timesteps[i] = nextit;
-            }
-            else if (orientationDiff == 1 || orientationDiff == -3)
-            {
-                BOOST_LOG_TRIVIAL(debug) << "Action: Rotate Clockwise";
-                actions[i] = Action::CR; // Clockwise rotation
-                target_location = env->curr_states[i].location;
-            }
-            else if (orientationDiff == -1 || orientationDiff == 3)
-            {
-                BOOST_LOG_TRIVIAL(debug) << "Action: Rotate Counter-Clockwise";
-                actions[i] = Action::CCR; // Counter-clockwise rotation
-                target_location = env->curr_states[i].location;
-            }
-            else
-            {
-                BOOST_LOG_TRIVIAL(debug) << "Action: Rotate Counter-Clockwise Twice";
-                actions[i] = Action::CCR; // Counter-clockwise rotation
-                target_location = env->curr_states[i].location;
-            }
-
-            vertex_occupied[target_location] = i;
-            past_locs[i] = std::make_pair(env->curr_states.at(i).location, actions[i]);
-            BOOST_LOG_TRIVIAL(debug) << "";
+        if (adg->past_locs[i] >= (*adg)[i].size()) {
+            return;
         }
-        else
-        {
-            check = false;
-            past_locs.clear();
-            paths.clear();
-            agent_timesteps.clear();
-            vertex_occupied.clear();
-            // Resetting data structures for the next planning phase
+        auto& plan = (*adg)[i];
+        std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
+
+        node->status = ADG_namespace::node_status::ONGOING;
+        Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
+        for (auto dependency : node->edges) {
+            if (dependency->status == ADG_namespace::node_status::ONGOING) {
+                action = action == Action::FW ? Action::W : action;
+                break;
+            }
+        }
+
+        //all dependencies are non-conflicting(non ongoing), and we can stay at the next location(which is current one)
+        if (node->start == node->goal && action == Action::W) {
+            node->status = ADG_namespace::node_status::COMPLETED;
+        }
+        //all dependencies are non-conflicting(non ongoing), and we can move to the next location 
+        else if (node->start != node->goal && action == Action::FW) {
+            node->status = ADG_namespace::node_status::COMPLETED;
+        }
+
+        if (node->status == ADG_namespace::node_status::COMPLETED) {
+            if (adg->past_locs[i] < (*adg)[i].size()) {
+                adg->past_locs[i]++;
+            }
         }
     }
+}
+
+Action MAPFPlanner::determineAction(std::pair<int,int> curr, std::pair<int,int> next, int curr_orientation) {
+    Action action = Action::W;
+
+    if (curr == next) return action;
+
+    int ay = curr.first;
+    int ax = curr.second;
+
+    int by = next.first;
+    int bx = next.second;
+
+    // BOOST_LOG_TRIVIAL(debug) << "Agent " << i << " current location: (" << ax << ", " << ay << "), "
+    //                             << env->map[env->curr_states.at(i).location];
+    // BOOST_LOG_TRIVIAL(debug) << "Agent " << i << " next location: (" << bx << ", " << by << "), "
+    //                             << env->map[by * 32 + bx];
+
+    int xdiff = bx - ax;
+    int ydiff = by - ay;
+    int orientation = 5; // 0:east, 1:south, 2:west, 3:north
+    // BOOST_LOG_TRIVIAL(debug) << "xdiff = " << xdiff;
+    // BOOST_LOG_TRIVIAL(debug) << "Agent orientation: " << env->curr_states[i].orientation;
+
+    if (xdiff == 1 && ydiff == 0)
+    {
+        orientation = 0;
+    }
+    else if (xdiff == 0 && ydiff == 1)
+    {
+        orientation = 1;
+    }
+    else if (xdiff == -1 && ydiff == 0)
+    {
+        orientation = 2;
+    }
+    else if (xdiff == 0 && ydiff == -1)
+    {
+        orientation = 3;
+    }
+    int orientationDiff = orientation - curr_orientation;
+    // int target_location = by * env->rows + bx;
+    BOOST_LOG_TRIVIAL(debug) << "Orientation difference: " << orientationDiff;
+
+    if (orientationDiff == 0)
+    {
+        // BOOST_LOG_TRIVIAL(debug) << "Action: Move Forward";
+        action = Action::FW;
+    }
+    else if (orientationDiff == 1 || orientationDiff == -3)
+    {
+        // BOOST_LOG_TRIVIAL(debug) << "Action: Rotate Clockwise";
+        action = Action::CR; // Clockwise rotation
+    }
+    else if (orientationDiff == -1 || orientationDiff == 3)
+    {
+        // BOOST_LOG_TRIVIAL(debug) << "Action: Rotate Counter-Clockwise";
+        action = Action::CCR; // Counter-clockwise rotation
+    }
+    else
+    {
+        // BOOST_LOG_TRIVIAL(debug) << "Action: Rotate Counter-Clockwise Twice";
+        action = Action::CCR; // Counter-clockwise rotation
+    }
+
+
+    return action;
 }

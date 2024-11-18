@@ -74,7 +74,8 @@ ELSE()
     message(STATUS "Python support is disabled")
 
 
-    add_executable(lifelong ${SOURCES} )
+    add_executable(lifelong ${SOURCES}
+            inc/ADG.h)
     target_link_libraries(lifelong ${Boost_LIBRARIES})
     target_compile_definitions(lifelong PRIVATE PYTHON=${PYTHON_FLAG})
 ENDIF()
