@@ -9,6 +9,8 @@
 #include <boost/log/trivial.hpp>
 #include <boost/log/expressions.hpp>
 
+#include <string>
+
 void MAPFPlanner::initialize(int preprocess_time_limit)
 {
     ///////////////////////////////////////////////////////////////////////////
@@ -25,6 +27,15 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
         boost::log::trivial::severity >= boost::log::trivial::info
     );
     return;
+}
+std::string convert_pair_string(const std::pair<int,int>& loc ) {
+    std::string out = '(' + std::to_string(loc.first) + ','  + std::to_string(loc.second) + ')';
+    return out;
+}
+
+std::string linearise_coords(int coords, int rows) {
+    std::string coords_linear_str = '(' + std::to_string(coords/rows) + ','  + std::to_string(coords - (coords/rows)*rows)+ ')';
+    return coords_linear_str;
 }
 
 // Plan using simple A* that ignores the time dimension
@@ -126,7 +137,7 @@ void MAPFPlanner::CBSplan(int limit, std::vector<Action>& actions)
         // adg.print();
         adg = std::make_shared<ADG_namespace::ADG>(paths);
         check = true;
-        adg->print();
+        // adg->print();
     }
 
     getActions(actions, adg);
@@ -137,41 +148,45 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
     actions = vector<Action>(env->curr_states.size(), Action::W);
     for (int i = 0; i < env->num_of_agents; i++)
     {
-        int j = -1;
-        if (i == j) std::cout << "AGENT 1 real curr loc" << env->curr_states[i].location << "\t";
         if (adg->past_locs[i] >= (*adg)[i].size()) {
+            // check = false;
+            // adg.reset();
+            // return;
+
             continue;
-        } else {
-            if (i == j)  std::cout << "AGENT 1 has to go next? " << "yes" << "\t";
         }
 
 
         auto& plan = (*adg)[i];
         std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
         // if (node->status == ADG_namespace::node_status::COMPLETED) std::cout << "already complete" <<std::endl;
-        if (i == j) {
-            std::cout << "AGENT 1 current loc: " << node->start.first << ',' << node ->start.second << "\t";
-            std::cout << "AGENT 1 past loc: " << adg->past_locs[i] << "\t";
-        }
 
         node->status = ADG_namespace::node_status::ONGOING;
         Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
+        bool waiting_for_dependencies = false;
         for (auto dependency : node->edges) {
-            if (dependency->status == ADG_namespace::node_status::ONGOING) {
+            if (dependency->id != i && dependency->status == ADG_namespace::node_status::ONGOING) {
                 action = action == Action::FW ? Action::W : action;
-                std::cout << "there is a dependency that is ongoing" << std::endl;
+                std::cout << "\nhappened at a real timestep " << env->curr_timestep << std::endl;
+                std::cout << "agent " << i << " " << adg->past_locs[i] << "th node " << node->start.first << "," << node->start.second << action << " at timestep " << node->timestep;
+                std::cout << "\tthere is a dependency that is ongoing of agent " << dependency->id  << " "<< dependency->start.first << "," << dependency->start.second << action << " at timestep " << dependency->timestep << std::endl;
+                waiting_for_dependencies = true;
                 break;
             }
         }
 
         //all dependencies are non-conflicting(non ongoing), and we can stay at the next location(which is current one)
-        if (node->start == node->goal && action == Action::W) {
-            node->status = ADG_namespace::node_status::COMPLETED;
+        if (!waiting_for_dependencies) {
+            if (node->start == node->goal && action == Action::W) {
+                node->status = ADG_namespace::node_status::COMPLETED;
+            }
+            //all dependencies are non-conflicting(non ongoing), and we can move to the next location 
+            else if (node->start != node->goal && action == Action::FW) {
+                node->status = ADG_namespace::node_status::COMPLETED;
+            }
         }
-        //all dependencies are non-conflicting(non ongoing), and we can move to the next location 
-        else if (node->start != node->goal && action == Action::FW) {
-            node->status = ADG_namespace::node_status::COMPLETED;
-        }
+
+        // if ((adg->past_locs[i] + 1) == (*adg)[i].size()) {node->status = ADG_namespace::node_status::COMPLETED;}
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
             // if (adg->past_locs[i] < (*adg)[i].size()) {
@@ -179,13 +194,18 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
             adg->past_locs[i]++;
         }
 
-        if (i == j) {
-            std::cout << "AGENT 1 action: " << action << "\t";
-            std::cout << "AGENT 1 NEW past loc: " << adg->past_locs[i] << std::endl;
+        if (env->curr_timestep == 0) {
+            std::cout << "Agent id: " << i << std::endl;
+            std::cout << "Agent real location: " << linearise_coords(env->curr_states[i].location, env->rows) << "real orient: " << env->curr_states[i].orientation  << std::endl;
+            std::cout << "Agent path location: " << convert_pair_string(plan[adg->past_locs[i]]->start) << " goal: " <<  convert_pair_string(plan[adg->past_locs[i]]->goal) << std::endl;
+            std::cout << "Agent action: " << action << std::endl;
+
+            std::cout << std::endl;
         }
         actions[i] = action;
     }
 }
+
 
 Action MAPFPlanner::determineAction(std::pair<int,int> curr, std::pair<int,int> next, int curr_orientation) {
     Action action = Action::W;
