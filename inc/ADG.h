@@ -3,11 +3,13 @@
 #include <list>
 #include <vector>
 #include <memory>
+#include <unordered_set>
 #include <iostream>
 namespace ADG_namespace {
     enum class node_status { STAGED, ONGOING, COMPLETED };
 
     struct Node {
+        int id = 0;
         int timestep = 0;
         node_status status = node_status::STAGED;
         std::pair<int, int> start;
@@ -27,6 +29,7 @@ namespace ADG_namespace {
                 auto it = paths[i].begin();
                 std::pair<int, int> p = *it;
                 auto v = std::make_shared<Node>();
+                v->id = i;
                 v->start = p;
                 v->status = node_status::STAGED;
                 std::shared_ptr<Node> v_prev = nullptr;
@@ -44,6 +47,7 @@ namespace ADG_namespace {
 
                     p = p_k;
                     v = std::make_shared<Node>();
+                    v->id = i;
                     v->start = p;
                     v->status = node_status::STAGED;
                     v->timestep =  v_prev->timestep + 1;
@@ -58,7 +62,11 @@ namespace ADG_namespace {
                             for (size_t l = 0; l < plans[j].size(); ++l) {
                                 if (plans[i][k]->goal == plans[j][l]->start &&
                                     plans[i][k]->timestep <= plans[j][l]->timestep) {
-                                    plans[i][k]->edges.push_back(plans[j][l]); // Add Type 2 dependency
+                                        plans[i][k]->edges.push_back(plans[j][l]);
+                                    // if (!createsCycle(plans[i][k], plans[j][l])) {
+                                    //     plans[i][k]->edges.push_back(plans[j][l]); // Add Type 2 dependency if no cycle
+                                    // }
+                                    break;
                                 }
                             }
                         }
@@ -70,7 +78,7 @@ namespace ADG_namespace {
         void print() {
             for (const auto& plan : plans) {
                 for (const auto& n: plan) {
-                    std::cout << '(' << n->timestep 
+                    std::cout << '(' << n->id << ' ' << n->timestep 
                     << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")) ";
                 }
                 std::cout << std::endl;
@@ -79,12 +87,12 @@ namespace ADG_namespace {
 
             for (const auto& plan : plans) {
                 for (const auto& n: plan) {
-                    std::cout << '(' << n->timestep 
+                    std::cout << '(' << n->id << ' ' << n->timestep 
                     << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")) ";
 
                     std::cout  << "edges: ";
                     for (const auto& edge: n->edges) {
-                    std::cout << '(' << edge->timestep 
+                    std::cout << '(' << edge->id << ' '  << edge->timestep 
                     << ", (" << edge->start.first << "," << edge->start.second << "), (" << edge->goal.first << "," << edge->goal.second << ")) ";
 
                     }
@@ -105,8 +113,39 @@ namespace ADG_namespace {
         const std::vector<std::shared_ptr<Node>>& operator[](size_t index) const {
             return plans[index];
         }
+
+        void clear() {
+            plans.clear();
+            visited.clear();
+        }
+
         std::vector<int> past_locs;
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
+        std::unordered_set<std::shared_ptr<Node>> visited;
+        bool createsCycle(const std::shared_ptr<Node>& from, const std::shared_ptr<Node>& to) {
+
+            return hasPath(to, from, visited);
+        }
+
+        // Recursive function to check if there is a path from 'current' to 'target'
+        bool hasPath(const std::shared_ptr<Node>& current, const std::shared_ptr<Node>& target, std::unordered_set<std::shared_ptr<Node>>& visited) {
+            if (current == target) {
+                return true;
+            }
+
+            if (visited.find(current) != visited.end()) {
+                return false;
+            }
+
+            visited.insert(current);
+            for (const auto& neighbor : current->edges) {
+                if (hasPath(neighbor, target, visited)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     };
 }
