@@ -38,6 +38,8 @@ std::string linearise_coords(int coords, int rows) {
     return coords_linear_str;
 }
 
+
+
 // Plan using simple A* that ignores the time dimension
 void MAPFPlanner::plan(int time_limit, vector<Action>& actions)
 {
@@ -165,12 +167,19 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
         Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
         bool waiting_for_dependencies = false;
         for (auto dependency : node->edges) {
-            if (dependency->id != i && dependency->status == ADG_namespace::node_status::ONGOING) {
-                action = action == Action::FW ? Action::W : action;
-                std::cout << "\nhappened at a real timestep " << env->curr_timestep << std::endl;
-                std::cout << "agent " << i << " " << adg->past_locs[i] << "th node " << node->start.first << "," << node->start.second << action << " at timestep " << node->timestep;
-                std::cout << "\tthere is a dependency that is ongoing of agent " << dependency->id  << " "<< dependency->start.first << "," << dependency->start.second << action << " at timestep " << dependency->timestep << std::endl;
-                waiting_for_dependencies = true;
+            std::cout << "Dependency ID: " << dependency->id 
+                    << " Status: " << static_cast<int>(dependency->status) 
+                    << " Start: (" << dependency->start.first << ", " << dependency->start.second << ")" 
+                    << " Goal: (" << dependency->goal.first << ", " << dependency->goal.second << ")"
+                    << std::endl;
+            if (dependency->id != i && dependency->status != ADG_namespace::node_status::COMPLETED) {
+                if (dependency->timestep == node->timestep+1 || dependency->timestep == node->timestep) {
+                    action = action == Action::FW ? Action::W : action;
+                    waiting_for_dependencies = true;
+                }
+                // std::cout << "\nhappened at a real timestep " << env->curr_timestep << std::endl;
+                // std::cout << "agent " << i << " " << adg->past_locs[i] << "th node " << node->start.first << "," << node->start.second << action << " at timestep " << node->timestep;
+                // std::cout << "\tthere is a dependency that is ongoing of agent " << dependency->id  << " "<< dependency->start.first << "," << dependency->start.second << action << " at timestep " << dependency->timestep << std::endl;
                 break;
             }
         }
@@ -194,14 +203,16 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
             adg->past_locs[i]++;
         }
 
-        if (env->curr_timestep == 0) {
-            std::cout << "Agent id: " << i << std::endl;
-            std::cout << "Agent real location: " << linearise_coords(env->curr_states[i].location, env->rows) << "real orient: " << env->curr_states[i].orientation  << std::endl;
-            std::cout << "Agent path location: " << convert_pair_string(plan[adg->past_locs[i]]->start) << " goal: " <<  convert_pair_string(plan[adg->past_locs[i]]->goal) << std::endl;
-            std::cout << "Agent action: " << action << std::endl;
+        // if (env->curr_timestep == node->timestep) {
+        //     std::cout << "Agent id: " << i << std::endl;
+        //     std::cout << "Agent real location: " << linearise_coords(env->curr_states[i].location, env->rows) << "real orient: " << env->curr_states[i].orientation  << std::endl;
+        //     std::cout << "Agent path location: " << convert_pair_string(plan[adg->past_locs[i]]->start) << " goal: " <<  convert_pair_string(plan[adg->past_locs[i]]->goal) << std::endl;
+        //     std::cout << "Agent action: " << action << std::endl;
 
-            std::cout << std::endl;
-        }
+
+
+        //     std::cout << std::endl;
+        // }
         actions[i] = action;
     }
 }
