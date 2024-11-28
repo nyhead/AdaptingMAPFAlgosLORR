@@ -60,9 +60,9 @@ namespace ADG_namespace {
                     for (size_t j = 0; j < N; ++j) {
                         if (i != j) {
                             for (size_t l = 0; l < plans[j].size(); ++l) {
-                                if (plans[i][k]->goal == plans[j][l]->start &&
+                                if (plans[i][k]->start == plans[j][l]->goal &&
                                     plans[i][k]->timestep <= plans[j][l]->timestep) {
-                                        plans[i][k]->edges.push_back(plans[j][l]);
+                                        plans[j][l]->edges.push_back(plans[i][k]);
                                     // if (!createsCycle(plans[i][k], plans[j][l])) {
                                     //     plans[i][k]->edges.push_back(plans[j][l]); // Add Type 2 dependency if no cycle
                                     // }
