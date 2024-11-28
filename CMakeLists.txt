@@ -19,8 +19,8 @@ endif()
 message(STATUS "PYTHON: ${PYTHON}")
 
 IF(NOT CMAKE_BUILD_TYPE)
-    # SET(CMAKE_BUILD_TYPE "DEBUG")
-    SET(CMAKE_BUILD_TYPE "RELEASE")
+    SET(CMAKE_BUILD_TYPE "DEBUG")
+    # SET(CMAKE_BUILD_TYPE "RELEASE")
     #SET(CMAKE_BUILD_TYPE "RELWITHDEBINFO")
     #SET(CMAKE_BUILD_TYPE "MINSIZEREL")
 ENDIF()
@@ -28,11 +28,11 @@ ENDIF()
 include_directories("inc")
 
 # default planner
-include_directories("default_planner" "MAPF-algos/CBSH2-RTC/inc")
+include_directories("default_planner" "MAPF-algos/EECBS/inc")
 
-include_directories("MAPF-algos/CBSH2-RTC/inc")
+include_directories("MAPF-algos/EECBS/inc")
 
-file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/CBSH2-RTC/src/*.cpp")
+file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/EECBS/src/*.cpp")
 
 # Find Boost
 ADD_DEFINITIONS(-DBOOST_LOG_DYN_LINK)
@@ -74,8 +74,7 @@ ELSE()
     message(STATUS "Python support is disabled")
 
 
-    add_executable(lifelong ${SOURCES}
-            inc/ADG.h)
+    add_executable(lifelong ${SOURCES} )
     target_link_libraries(lifelong ${Boost_LIBRARIES})
     target_compile_definitions(lifelong PRIVATE PYTHON=${PYTHON_FLAG})
 ENDIF()
