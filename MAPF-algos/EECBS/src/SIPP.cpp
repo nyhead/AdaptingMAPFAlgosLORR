@@ -302,7 +302,7 @@ int SIPP::getTravelTime(int start, int end, const ConstraintTable& constraint_ta
 {
     reset();
     min_f_val = -1; // this disables focal list
-    int length = MAX_TIMESTEP;
+    int length = EECBS_MAX_TIMESTEP;
     auto root = new SIPPNode(start, 0, compute_heuristic(start, end), nullptr, 0, 1, 1, 0, 0);
     pushNodeToOpenAndFocal(root);
     auto static_timestep = constraint_table.getMaxTimestep(); // everything is static after this timestep

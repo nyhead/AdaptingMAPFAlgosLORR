@@ -174,14 +174,14 @@ void make_log(const LACAM_PREFIX_Instance& ins, const LACAM_PREFIX_Solution& sol
     auto k = ins.goals[i]->index;
     log << "(" << get_x(k) << "," << get_y(k) << "),";
   }
-  std::cout << "\nsolution=\n";
+  log << "\nsolution=\n";
   for (size_t t = 0; t < solution.size(); ++t) {
-    std::cout << t << ":";
+   log << t << ":";
     auto C = solution[t];
     for (auto v : C) {
-      std::cout << "(" << get_x(v->index) << "," << get_y(v->index) << "),";
+      log << "(" << get_x(v->index) << "," << get_y(v->index) << "),";
     }
-    std::cout << "\n";
+    log << "\n";
   }
   log.close();
 }

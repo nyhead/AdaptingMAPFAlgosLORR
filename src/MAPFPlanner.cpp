@@ -29,30 +29,30 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		// 	planner_thread->join();
 		// 	planner_thread.reset();
 		// }
-	if (!check) {
-		MAPFPlanner::LACAMplan();
-		check = true;
-	}
- 	// if (adg_queue.empty()) {
-    //     // Solve with ECBS and create a new ADG
-    //     // MAPFPlanner::ECBSplan(limit, nullptr);
-	// 	MAPFPlanner::LACAMplan();
-    // } else {
-    //     std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
-    //     if (adg->is_finished) {
-    //         // Pop the finished ADG and run getActions with the new ADG
-	// 		std::lock_guard<std::mutex> lock(queue_mutex);
-    //         adg_queue.pop();
-    //         if (!adg_queue.empty()) {
-	// 			if (commit_cut_ptr) commit_cut_ptr.reset();
-    //             adg = adg_queue.front();
-    //             getActions(actions, adg);
-    //         }
-    //     } else {
-    //         // Keep executing the current ADG
-    //         getActions(actions, adg);
-    //     }
-    // }
+	// if (!check) {
+	// 	MAPFPlanner::LACAMplan(limit);
+	// 	// check = true;
+	// }
+ 	if (adg_queue.empty()) {
+        // Solve with ECBS and create a new ADG
+        MAPFPlanner::ECBSplan(limit, nullptr);
+		// MAPFPlanner::LACAMplan(limit);
+    } else {
+        std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
+        if (adg->is_finished) {
+            // Pop the finished ADG and run getActions with the new ADG
+			// std::lock_guard<std::mutex> lock(queue_mutex);
+            adg_queue.pop();
+            if (!adg_queue.empty()) {
+				if (commit_cut_ptr) commit_cut_ptr.reset();
+                adg = adg_queue.front();
+                getActions(actions, adg);
+            }
+        } else {
+            // Keep executing the current ADG
+            getActions(actions, adg);
+        }
+    }
     return;
 }
 
@@ -203,9 +203,9 @@ void MAPFPlanner::ECBSplan(int limit,std::shared_ptr<std::vector<std::shared_ptr
 
 }
 
-void MAPFPlanner::LACAMplan() {
-	const auto verbose = 0; // default value
-	const auto time_limit_sec = 3; // default value
+void MAPFPlanner::LACAMplan(int limit) {
+	const auto verbose = 1; // default value
+	const auto time_limit_sec = limit; // default value
 	const auto scen_name = ""; // default value
 	const auto seed = 0; // default value
 	auto MT = std::mt19937(seed);
@@ -215,12 +215,11 @@ void MAPFPlanner::LACAMplan() {
 	const auto N = env->num_of_agents; // replace with an appropriate default number of agents
 	//const auto ins = LACAM_PREFIX_Instance(map_name, &MT, N);
 	const auto objective = static_cast<Objective>(0); // default value
-	const auto restart_rate = 0.001f; // default value
-	//   if (!ins.is_valid(1)) return 1;
+	const auto restart_rate = .001f; // default value
 
 	// solve
 	auto additional_info = std::string("");
-	const auto deadline = Deadline(time_limit_sec * 1000);
+	const auto deadline = Deadline(time_limit_sec);
 	
 	LACAM_PREFIX_Instance ins = LACAM_PREFIX_Instance(env->map, env->cols, env->rows, &MT, N);
 	const auto V_size = ins.G.size();
@@ -229,30 +228,45 @@ void MAPFPlanner::LACAMplan() {
 
 		auto start = std::find_if(ins.G.V.begin(), ins.G.V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
-            return n->id == env->curr_states.at(i).location;
+            return n->index == env->curr_states.at(i).location;
         });
-    if (start == ins.G.V.end()) {
-        std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
-        continue; // Skip this agent
-    }
+		if (start == ins.G.V.end()) {
+			std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
+			std::cerr << "Start Location: " << env->curr_states.at(i).location << std::endl;
+			continue; // Skip this agent
+		}
+		ins.starts.push_back(*start);
+
+		if (env->goal_locations[i].size() == 0) {
+			ins.goals.push_back(*start);
+			continue;
+		}
 		auto goal = std::find_if(ins.G.V.begin(), ins.G.V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
-            return n->id == env->goal_locations.at(i).front().first;
+            return n->index == env->goal_locations.at(i).front().first;
         });;
 		    if (goal == ins.G.V.end()) {
         std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
+		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
         continue; // Skip this agent
     }
-		ins.starts.push_back(*start);
+		
 		ins.goals.push_back(*goal);
 	}
+	if (!ins.is_valid(1)) return;
 
 	const auto solution = solve(ins, additional_info, verbose - 1, &deadline, &MT,
 							objective, restart_rate);
 	const auto comp_time_ms = deadline.elapsed_ms();
 
 	// failure
-	if (solution.empty()) info(1, verbose, "failed to solve");
+	if (solution.empty()) {
+		check = false;
+		info(1, verbose, "failed to solve");
+	} else {
+		check = true;
+	}
+		
 
 	// check feasibility
 	if (!is_feasible_solution(ins, solution, verbose)) {
@@ -263,10 +277,25 @@ void MAPFPlanner::LACAMplan() {
 	print_stats(verbose, ins, solution, comp_time_ms);
 	make_log(ins, solution, output_name, comp_time_ms, map_name, seed,
 		additional_info, log_short);
+	paths = std::vector< std::list<std::pair<int,int>>>(N);
+	for (const auto& s : solution) {
+		for (int i = 0; i < s.size(); i++) {
+			auto t = s[i];
+			paths[i].emplace_back(
+				t->index % env->cols,t->index / env->cols
+			);
+		}
+	}
+	auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
+	// std::lock_guard<std::mutex> lock(queue_mutex);
+	adg_queue.push(new_adg);
+	// new_adg->print();
 }
 
 void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namespace::ADG> adg)
 {
+	auto get_x = [&](int k) { return k % env->cols; };
+  	auto get_y = [&](int k) { return k / env->cols; };
     actions = vector<Action>(env->curr_states.size(), Action::NA);
 	std::cout << "num of agents:" << env->num_of_agents<<std::endl;
 	int num_finished = 0;

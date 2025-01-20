@@ -3,7 +3,7 @@
 int ConstraintTable::getMaxTimestep() const // everything is static after the max timestep
 {
     int rst = max(max(ct_max_timestep, cat_max_timestep), length_min);
-    if (length_max < MAX_TIMESTEP)
+    if (length_max < EECBS_MAX_TIMESTEP)
         rst = max(rst, length_max);
     if (!landmarks.empty())
         rst = max(rst, landmarks.rbegin()->first);
@@ -30,11 +30,11 @@ void ConstraintTable::insert2CT(size_t loc, int t_min, int t_max)
 {
     assert(loc >= 0);
     ct[loc].emplace_back(t_min, t_max);
-    if (t_max < MAX_TIMESTEP && t_max > ct_max_timestep)
+    if (t_max < EECBS_MAX_TIMESTEP && t_max > ct_max_timestep)
     {
         ct_max_timestep = t_max;
     }
-    else if (t_max == MAX_TIMESTEP && t_min > ct_max_timestep)
+    else if (t_max == EECBS_MAX_TIMESTEP && t_min > ct_max_timestep)
     {
         ct_max_timestep = t_min;
     }
@@ -64,7 +64,7 @@ void ConstraintTable::insert2CT(const list<EECBS_PREFIX_Constraint>& constraints
             if (agent == a) // this agent has to reach its goal at or before timestep t.
                 length_max = min(length_max, t);
             else // other agents cannot stay at x at or after timestep t
-                insert2CT(x, t, MAX_TIMESTEP);
+                insert2CT(x, t, EECBS_MAX_TIMESTEP);
             break;
         case constraint_type::GLENGTH:
             assert(constraints.size() == 1);
@@ -150,7 +150,7 @@ void ConstraintTable::insert2CT(const EECBS_PREFIX_Path& path)
             prev_timestep = timestep;
         }
     }
-    insert2CT(path.back().location, (int) path.size() - 1, MAX_TIMESTEP);
+    insert2CT(path.back().location, (int) path.size() - 1, EECBS_MAX_TIMESTEP);
 }
 
 void ConstraintTable::insertLandmark(size_t loc, int t)
@@ -179,15 +179,15 @@ void ConstraintTable::insert2CAT(const EECBS_PREFIX_Path& path)
     if (cat.empty())
     {
         cat.resize(map_size);
-        cat_goals.resize(map_size, MAX_TIMESTEP);
+        cat_goals.resize(map_size, EECBS_MAX_TIMESTEP);
     }
-    if (cat_goals[path.back().location] != MAX_TIMESTEP) {
-        std::cout << path.front().location << " "<< path.back().location << "    " << MAX_TIMESTEP << "  " << cat_goals[path.back().location] << std::endl;
+    if (cat_goals[path.back().location] != EECBS_MAX_TIMESTEP) {
+        std::cout << path.front().location << " "<< path.back().location << "    " << EECBS_MAX_TIMESTEP << "  " << cat_goals[path.back().location] << std::endl;
         for (int i = 0; i < path.size(); i++) {
             std::cout << "(" << path[i].location / 32 << ","  << path[i].location % 32 << ")" << std::endl; 
         }
     }
-    assert(cat_goals[path.back().location] == MAX_TIMESTEP);
+    assert(cat_goals[path.back().location] == EECBS_MAX_TIMESTEP);
     cat_goals[path.back().location] = path.size() - 1;
     for (auto timestep = (int)path.size() - 1; timestep >= 0; timestep--)
     {
