@@ -35,8 +35,8 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 	// }
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
-        MAPFPlanner::ECBSplan(limit, nullptr);
-		// MAPFPlanner::LACAMplan(limit);
+        // MAPFPlanner::ECBSplan(limit, nullptr);
+		MAPFPlanner::LACAMplan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
@@ -282,14 +282,14 @@ void MAPFPlanner::LACAMplan(int limit) {
 		for (int i = 0; i < s.size(); i++) {
 			auto t = s[i];
 			paths[i].emplace_back(
-				t->index % env->cols,t->index / env->cols
+				t->index / env->cols, t->index % env->cols
 			);
 		}
 	}
 	auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
 	// std::lock_guard<std::mutex> lock(queue_mutex);
 	adg_queue.push(new_adg);
-	// new_adg->print();
+	new_adg->print();
 }
 
 void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namespace::ADG> adg)
@@ -299,7 +299,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
     actions = vector<Action>(env->curr_states.size(), Action::NA);
 	std::cout << "num of agents:" << env->num_of_agents<<std::endl;
 	int num_finished = 0;
-    for (int i = 0; i < instance_num_agents; i++)
+    for (int i = 0; i < env->num_of_agents; i++)
     {
         if (adg->past_locs[i] >= (*adg)[i].size()) {
 			actions[i] = Action::W;
