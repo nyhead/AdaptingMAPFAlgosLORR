@@ -354,7 +354,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
         actions[i] = action;
     }
 
-	if (num_finished == instance_num_agents) {
+	if (num_finished == env->num_of_agents) {
 		adg->is_finished = true;
 		// adg_queue.pop();
 	}
