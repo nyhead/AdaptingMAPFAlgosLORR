@@ -25,14 +25,51 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
     // use the remaining time after task schedule for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
 	// DefaultPlanner::plan(limit, actions, env);
-	MAPFPlanner::ECBSplan(limit, actions);
+		// if (planner_thread && planner_thread->joinable()) {
+		// 	planner_thread->join();
+		// 	planner_thread.reset();
+		// }
+	// if (!check) {
+	// 	MAPFPlanner::LACAMplan(limit);
+	// 	// check = true;
+	// }
+ 	if (adg_queue.empty()) {
+        // Solve with ECBS and create a new ADG
+        // MAPFPlanner::ECBSplan(limit, nullptr);
+		MAPFPlanner::LACAMplan(limit);
+    } else {
+        std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
+        if (adg->is_finished) {
+            // Pop the finished ADG and run getActions with the new ADG
+			// std::lock_guard<std::mutex> lock(queue_mutex);
+            adg_queue.pop();
+            if (!adg_queue.empty()) {
+				if (commit_cut_ptr) commit_cut_ptr.reset();
+                adg = adg_queue.front();
+                getActions(actions, adg);
+            }
+        } else {
+            // Keep executing the current ADG
+            getActions(actions, adg);
+        }
+    }
     return;
 }
 
-void MAPFPlanner::ECBSplan(int limit, std::vector<Action>& actions) {
-	if (!check && !env->goal_locations.empty() && !env->curr_states.empty()) {
-		
 
+std::optional<int> getSecondLocation(const SharedEnvironment* env, int agent_id) {
+    int task_id = env->curr_task_schedule[agent_id];
+    if (task_id != -1 && env->task_pool.find(task_id) != env->task_pool.end()) {
+        const Task& task = env->task_pool.at(task_id);
+        if (task.locations.size() > 1) {
+            return task.locations[task.idx_next_loc+1];
+        }
+    }
+    return std::nullopt;
+}
+void MAPFPlanner::ECBSplan(int limit,std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut) {
+
+		
 		high_level_solver_type s = high_level_solver_type::EES;
 
 		EECBS_PREFIX_heuristics_type h = EECBS_PREFIX_heuristics_type::WDG;
@@ -45,45 +82,56 @@ void MAPFPlanner::ECBSplan(int limit, std::vector<Action>& actions) {
 		node_selection n = node_selection::NODE_CONFLICTPAIRS;
 
 
-		// srand((sint)time(0));
-
 		///////////////////////////////////////////////////////////////////////////
 		EECBS_PREFIX_Instance instance;
-		// std::cout<<"step 1";
 
 		instance.num_of_cols = env->cols;
 		instance.num_of_rows = env->rows;
 		instance.map_size = instance.num_of_cols*instance.num_of_rows;
 		instance.my_map = env->map;
-		// std::unordered_map<int,int> avoid_duplicate_goals;
+
 		instance.num_of_agents = 0;
 		std::unordered_map<int, int> goal_location_exists;
-		for (int i = 0; i < env->num_of_agents; i++) {
-			instance.num_of_agents++;
-			instance.start_locations.push_back(env->curr_states.at(i).location);
-			// std::cout << "agent " << i << " start: " << env->curr_states.at(i).location << " goal: " << env->goal_locations[i].front().first <<  std::endl;
-			
-			// if (env->goal_locations[i].size() == 0) break;
-			if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
-				instance.goal_locations.push_back(env->curr_states.at(i).location);
-				continue;
+
+
+		if (!commit_cut) {
+			for (int i = 0; i < env->num_of_agents; i++) {
+				instance.num_of_agents++;
+				instance.start_locations.push_back(env->curr_states.at(i).location);
+				if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
+					instance.goal_locations.push_back(env->curr_states.at(i).location);
+					continue;
+				}
+				instance.goal_locations.push_back(env->goal_locations[i].front().first);
+				goal_location_exists[env->goal_locations[i].front().first] = 1;
+				
 			}
-			instance.goal_locations.push_back(env->goal_locations[i].front().first);
-			goal_location_exists[env->goal_locations[i].front().first] = 1;
-			// if (avoid_duplicate_goals.count(env->goal_locations[i].front().first) == 0) {
-			// 	avoid_duplicate_goals[env->goal_locations[i].front().first] = i;
-			// }
-			
+		} else {
+			for (int i = 0; i < env->num_of_agents; i++) {
+				instance.num_of_agents++;
+				int start = (*adg_queue.front())[i].back()->goal.first * env->cols + (*adg_queue.front())[i].back()->goal.second; 
+				if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
+					instance.goal_locations.push_back(env->curr_states.at(i).location);
+					continue;
+				}
+				int goal = env->goal_locations[i].front().first;
+				if ((*commit_cut)[i])  {
+					start = (*commit_cut)[i]->start.first * env->cols + (*commit_cut)[i]->start.second;
+					goal = *getSecondLocation(env, i);
+				}
+				instance.start_locations.push_back(start);
+				instance.goal_locations.push_back(goal);
+				goal_location_exists[goal] = 1;
+
+			}
 		}
 		instance_num_agents = instance.num_of_agents;
-		// instance.num_of_agents = env->num_of_agents;
 		int restart = 0;
 		int runs = 1 + restart;
 		//////////////////////////////////////////////////////////////////////
 		// initialize the solver
 
 		ECBS ecbs(instance, true, 2);
-		// ecbs.num_of_agents = env->num_of_agents;
 		ecbs.setPrioritizeConflicts(true);
 		ecbs.setDisjointSplitting(true);
 		ecbs.setBypass(true);
@@ -138,34 +186,133 @@ void MAPFPlanner::ECBSplan(int limit, std::vector<Action>& actions) {
 			
 
 		ecbs.clearSearchEngines();
-		adg = std::make_shared<ADG_namespace::ADG>(paths);
+		auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		adg_queue.push(new_adg);
+		new_adg->print();
+
+
 		check = true;
-		adg->print();}
+
+
+		}
 			catch(const std::exception& e){
 			std::cout<<"this is causing issues" << std::endl;
 		}
-	}
-	try{
 
-	getActions(actions, adg);
-	}	catch(const std::exception& e){
-			std::cout<<"this is causing issues" << std::endl;
+
+}
+
+void MAPFPlanner::LACAMplan(int limit) {
+	const auto verbose = 1; // default value
+	const auto time_limit_sec = limit; // default value
+	const auto scen_name = ""; // default value
+	const auto seed = 0; // default value
+	auto MT = std::mt19937(seed);
+	const auto map_name = "default_map.txt"; // replace with an appropriate default value
+	const auto output_name = "./build/result.txt"; // default value
+	const auto log_short = false; // default value
+	const auto N = env->num_of_agents; // replace with an appropriate default number of agents
+	//const auto ins = LACAM_PREFIX_Instance(map_name, &MT, N);
+	const auto objective = static_cast<Objective>(0); // default value
+	const auto restart_rate = .001f; // default value
+
+	// solve
+	auto additional_info = std::string("");
+	const auto deadline = Deadline(time_limit_sec *  1000);
+	if  (!ins)
+		ins = std::make_shared<LACAM_PREFIX_Instance>(env->map, env->cols, env->rows, &MT, N);
+	// const auto V_size = 
+	ins->starts.clear();
+	ins->goals.clear();
+	for (int i = 0; i < env->num_of_agents; i++) {
+
+		auto start = std::find_if(ins->G.V.begin(), ins->G.V.end(),
+        [&](const LACAM_PREFIX_Vertex* n) {
+            return n->index == env->curr_states.at(i).location;
+        });
+		if (start == ins->G.V.end()) {
+			std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
+			std::cerr << "Start Location: " << env->curr_states.at(i).location << std::endl;
+			continue; // Skip this agent
 		}
+		ins->starts.push_back(*start);
 
+		if (env->goal_locations[i].size() == 0) {
+			ins->goals.push_back(*start);
+			continue;
+		}
+		auto goal = std::find_if(ins->G.V.begin(), ins->G.V.end(),
+        [&](const LACAM_PREFIX_Vertex* n) {
+            return n->index == env->goal_locations.at(i).front().first;
+        });;
+		    if (goal == ins->G.V.end()) {
+        std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
+		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
+        continue; // Skip this agent
+    }
+		
+		ins->goals.push_back(*goal);
+	}
+	if (!ins->is_valid(1)) return;
+
+	const auto solution = solve(*ins, additional_info, verbose - 1, &deadline, &MT,
+							objective, restart_rate);
+	const auto comp_time_ms = deadline.elapsed_ms();
+
+	// failure
+	if (solution.empty()) {
+		check = false;
+		info(1, verbose, "failed to solve");
+	} else {
+		check = true;
+	}
+		
+
+	// check feasibility
+	if (!is_feasible_solution(*ins, solution, verbose)) {
+	info(0, verbose, "invalid solution");
+	}
+
+	// post processing
+	print_stats(verbose, *ins, solution, comp_time_ms);
+	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed,
+		additional_info, log_short);
+	paths = std::vector< std::list<std::pair<int,int>>>(N);
+	for (const auto& s : solution) {
+		for (int i = 0; i < s.size(); i++) {
+			auto t = s[i];
+			paths[i].emplace_back(
+				t->index / env->cols, t->index % env->cols
+			);
+		}
+	}
+	auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
+	// std::lock_guard<std::mutex> lock(queue_mutex);
+	if (check)
+		adg_queue.push(new_adg);
+	// new_adg->print();
 }
 
 void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namespace::ADG> adg)
 {
+	auto get_x = [&](int k) { return k % env->cols; };
+  	auto get_y = [&](int k) { return k / env->cols; };
     actions = vector<Action>(env->curr_states.size(), Action::NA);
 	std::cout << "num of agents:" << env->num_of_agents<<std::endl;
 	int num_finished = 0;
-    for (int i = 0; i < instance_num_agents; i++)
+    for (int i = 0; i < env->num_of_agents; i++)
     {
         if (adg->past_locs[i] >= (*adg)[i].size()) {
+			actions[i] = Action::W;
 			num_finished++;
             continue;
         }
 		if (lineariseCoords(env->curr_states[i].location) != (*adg)[i][adg->past_locs[i]]->start) {
+			std::cout << "Agent " << i << " real location doesn't match" << std::endl;
+			std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
+			std::cout << "Agent " << i << " adg location " << (*adg)[i][adg->past_locs[i]]->start.first << "," << (*adg)[i][adg->past_locs[i]]->start.second << std::endl;
+			adg->print();
 			adg->past_locs[i]--;
 			(*adg)[i][adg->past_locs[i]]->status = ADG_namespace::node_status::STAGED;
 		}
@@ -174,20 +321,9 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
         std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
         Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
 
-
-		// if (i == 8) {
-		// 	const auto& t = env->curr_states[8]; 
-		// 	std::pair<int,int> real_loc = std::make_pair(t.location / env->rows,t.location - ((t.location / env->rows)*env->rows));
-		// 	std::cout << "Agent " << 8 << " real location" << real_loc.first << real_loc.second << " " << node->start.first << node->start.second << std::endl;
-		// 	std::cout << "action: " << action << std::endl;
-		// }
         bool waiting_for_dependencies = false;
-        for (auto dependency : node->edges) {
-            // std::cout << "Dependency ID: " << dependency->id 
-            //         << " Status: " << static_cast<int>(dependency->status) 
-            //         << " Start: (" << dependency->start.first << ", " << dependency->start.second << ")" 
-            //         << " Goal: (" << dependency->goal.first << ", " << dependency->goal.second << ")"
-            //         << std::endl;
+        for (auto dependency : node->incoming_edges) {
+
             if (dependency->id != i && dependency->status != ADG_namespace::node_status::COMPLETED) {
                     action = Action::W;
                     waiting_for_dependencies = true;
@@ -199,23 +335,30 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
         if (!waiting_for_dependencies) {
 			node->status = ADG_namespace::node_status::ONGOING;
 			if (validateAction(action, node, i)) {
- 				node->status = ADG_namespace::node_status::COMPLETED;
+			node->status = ADG_namespace::node_status::COMPLETED;
 			}
-        }
+        } 
 
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
-
             adg->past_locs[i]++;
+			if ((*adg)[i].size() - adg->past_locs[i] == 3 && !commit_cut_ptr) {
+				std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
+
+				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
+
+
+				// planner_thread = std::make_unique<std::thread>(&MAPFPlanner::ECBSplan, this, 60, commit_cut_ptr);
+			}
         }
 
 
         actions[i] = action;
     }
 
-	if (num_finished == instance_num_agents) {
-		check = false;
-		adg->clear();
+	if (num_finished == env->num_of_agents) {
+		adg->is_finished = true;
+		// adg_queue.pop();
 	}
 }
 bool MAPFPlanner::validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id) {

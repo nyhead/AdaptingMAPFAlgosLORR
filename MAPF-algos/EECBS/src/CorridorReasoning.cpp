@@ -136,15 +136,15 @@ shared_ptr<EECBS_PREFIX_Conflict> CorridorReasoning::findCorridorConflict(const 
 	int t3, t3_, t4, t4_;
 	ConstraintTable ct1(initial_constraints[conflict->a1]);
     ct1.insert2CT(node, conflict->a1);
-	t3 = search_engines[conflict->a1]->getTravelTime(paths[conflict->a1]->front().location, u[1], ct1, MAX_TIMESTEP);
-	ct1.insert2CT(edge.first, edge.second, 0, MAX_TIMESTEP); // block the corridor in both directions
-	ct1.insert2CT(edge.second, edge.first, 0, MAX_TIMESTEP);
+	t3 = search_engines[conflict->a1]->getTravelTime(paths[conflict->a1]->front().location, u[1], ct1, EECBS_MAX_TIMESTEP);
+	ct1.insert2CT(edge.first, edge.second, 0, EECBS_MAX_TIMESTEP); // block the corridor in both directions
+	ct1.insert2CT(edge.second, edge.first, 0, EECBS_MAX_TIMESTEP);
 	t3_ = search_engines[conflict->a1]->getTravelTime(paths[conflict->a1]->front().location, u[1], ct1, t3 + 2 * corridor_length + 1);
 	ConstraintTable ct2(initial_constraints[conflict->a2]);
     ct2.insert2CT(node, conflict->a2);
-	t4 = search_engines[conflict->a2]->getTravelTime(paths[conflict->a2]->front().location, u[0], ct2, MAX_TIMESTEP);
-	ct2.insert2CT(edge.first, edge.second, 0, MAX_TIMESTEP); // block the corridor in both directions
-	ct2.insert2CT(edge.second, edge.first, 0, MAX_TIMESTEP);
+	t4 = search_engines[conflict->a2]->getTravelTime(paths[conflict->a2]->front().location, u[0], ct2, EECBS_MAX_TIMESTEP);
+	ct2.insert2CT(edge.first, edge.second, 0, EECBS_MAX_TIMESTEP); // block the corridor in both directions
+	ct2.insert2CT(edge.second, edge.first, 0, EECBS_MAX_TIMESTEP);
 	t4_ = search_engines[conflict->a2]->getTravelTime(paths[conflict->a2]->front().location, u[0], ct2, t3 + corridor_length + 1);
 
     if (abs(t3 - t4) <= corridor_length && t3_ > t3 && t4_ > t4)

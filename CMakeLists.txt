@@ -28,11 +28,13 @@ ENDIF()
 include_directories("inc")
 
 # default planner
-include_directories("default_planner" "MAPF-algos/EECBS/inc")
+include_directories("default_planner")
 
 include_directories("MAPF-algos/EECBS/inc")
 
-file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/EECBS/src/*.cpp")
+include_directories("MAPF-algos/lacam2/lacam2/include")
+
+file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/EECBS/src/*.cpp", "MAPF-algos/lacam2/lacam2/src/*.cpp")
 
 # Find Boost
 ADD_DEFINITIONS(-DBOOST_LOG_DYN_LINK)

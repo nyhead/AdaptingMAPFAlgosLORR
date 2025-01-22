@@ -5,7 +5,7 @@ class ConstraintTable
 {
 public:
     int length_min = 0;
-    int length_max = MAX_TIMESTEP;
+    int length_max = EECBS_MAX_TIMESTEP;
     size_t num_col;
     size_t map_size;
 
