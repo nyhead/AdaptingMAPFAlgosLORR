@@ -170,7 +170,7 @@ pair<EECBS_PREFIX_Path, int> SpaceTimeAStar::findSuboptimalPath(const HLNode& no
 
 int SpaceTimeAStar::getTravelTime(int start, int end, const ConstraintTable& constraint_table, int upper_bound)
 {
-    int length = MAX_TIMESTEP;
+    int length = EECBS_MAX_TIMESTEP;
     auto static_timestep = constraint_table.getMaxTimestep() + 1; // everything is static after this timestep
     auto root = new AStarNode(start, 0, compute_heuristic(start, end), nullptr, 0, 0);
     root->open_handle = open_list.push(root);  // add root to heap

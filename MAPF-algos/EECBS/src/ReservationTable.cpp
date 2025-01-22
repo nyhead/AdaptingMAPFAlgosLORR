@@ -188,11 +188,11 @@ void ReservationTable::updateSIT(int location)
             sit[location].emplace_back(0, constraint_table.length_min, false);
         }
         assert(constraint_table.length_min >= 0);
-        sit[location].emplace_back(constraint_table.length_min, min(constraint_table.length_max + 1, MAX_TIMESTEP), false);
+        sit[location].emplace_back(constraint_table.length_min, min(constraint_table.length_max + 1, EECBS_MAX_TIMESTEP), false);
     }
     else
     {
-        sit[location].emplace_back(0, min(constraint_table.length_max, MAX_TIMESTEP - 1) + 1, false);
+        sit[location].emplace_back(0, min(constraint_table.length_max, EECBS_MAX_TIMESTEP - 1) + 1, false);
     }
 
     // negative constraints
@@ -223,8 +223,8 @@ void ReservationTable::updateSIT(int location)
             if (constraint_table.cat[location][t])
                 insertSoftConstraint2SIT(location, t, t + 1);
         }
-        if (constraint_table.cat_goals[location] < MAX_TIMESTEP)
-            insertSoftConstraint2SIT(location, constraint_table.cat_goals[location], MAX_TIMESTEP + 1);
+        if (constraint_table.cat_goals[location] < EECBS_MAX_TIMESTEP)
+            insertSoftConstraint2SIT(location, constraint_table.cat_goals[location], EECBS_MAX_TIMESTEP + 1);
     }
 }
 
@@ -280,7 +280,7 @@ Interval ReservationTable::get_first_safe_interval(size_t location)
 // find a safe interval with t_min as given
 bool ReservationTable::find_safe_interval(Interval& interval, size_t location, int t_min)
 {
-    if (t_min >= min(constraint_table.length_max, MAX_TIMESTEP - 1) + 1)
+    if (t_min >= min(constraint_table.length_max, EECBS_MAX_TIMESTEP - 1) + 1)
         return false;
     if (sit[location].empty())
         updateSIT(location);
