@@ -1,10 +1,11 @@
 #!/bin/bash
 
-mkdir -p build
+mkdir build
 
-# Configure CMake and build
-cmake -B build ./ -DPYTHON=false -DCMAKE_BUILD_TYPE=Debug
-make -C build -j$(nproc)
+# build exec for cpp
+
+cmake -B build ./ -DPYTHON=false -DCMAKE_BUILD_TYPE=Release
+make -C build -j
 
 
 # build exec for python
