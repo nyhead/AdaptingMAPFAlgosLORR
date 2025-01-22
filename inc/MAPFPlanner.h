@@ -47,4 +47,5 @@ public:
 	std::mutex queue_mutex;
 	std::unique_ptr<std::thread> planner_thread;
 	std::queue<std::shared_ptr<ADG_namespace::ADG>> adg_queue;
+	std::shared_ptr<LACAM_PREFIX_Instance> ins;
 };

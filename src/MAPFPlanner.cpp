@@ -219,43 +219,44 @@ void MAPFPlanner::LACAMplan(int limit) {
 
 	// solve
 	auto additional_info = std::string("");
-	const auto deadline = Deadline(time_limit_sec);
-	
-	LACAM_PREFIX_Instance ins = LACAM_PREFIX_Instance(env->map, env->cols, env->rows, &MT, N);
-	const auto V_size = ins.G.size();
-
+	const auto deadline = Deadline(time_limit_sec *  1000);
+	if  (!ins)
+		ins = std::make_shared<LACAM_PREFIX_Instance>(env->map, env->cols, env->rows, &MT, N);
+	// const auto V_size = 
+	ins->starts.clear();
+	ins->goals.clear();
 	for (int i = 0; i < env->num_of_agents; i++) {
 
-		auto start = std::find_if(ins.G.V.begin(), ins.G.V.end(),
+		auto start = std::find_if(ins->G.V.begin(), ins->G.V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == env->curr_states.at(i).location;
         });
-		if (start == ins.G.V.end()) {
+		if (start == ins->G.V.end()) {
 			std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
 			std::cerr << "Start Location: " << env->curr_states.at(i).location << std::endl;
 			continue; // Skip this agent
 		}
-		ins.starts.push_back(*start);
+		ins->starts.push_back(*start);
 
 		if (env->goal_locations[i].size() == 0) {
-			ins.goals.push_back(*start);
+			ins->goals.push_back(*start);
 			continue;
 		}
-		auto goal = std::find_if(ins.G.V.begin(), ins.G.V.end(),
+		auto goal = std::find_if(ins->G.V.begin(), ins->G.V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == env->goal_locations.at(i).front().first;
         });;
-		    if (goal == ins.G.V.end()) {
+		    if (goal == ins->G.V.end()) {
         std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
 		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
         continue; // Skip this agent
     }
 		
-		ins.goals.push_back(*goal);
+		ins->goals.push_back(*goal);
 	}
-	if (!ins.is_valid(1)) return;
+	if (!ins->is_valid(1)) return;
 
-	const auto solution = solve(ins, additional_info, verbose - 1, &deadline, &MT,
+	const auto solution = solve(*ins, additional_info, verbose - 1, &deadline, &MT,
 							objective, restart_rate);
 	const auto comp_time_ms = deadline.elapsed_ms();
 
@@ -269,13 +270,13 @@ void MAPFPlanner::LACAMplan(int limit) {
 		
 
 	// check feasibility
-	if (!is_feasible_solution(ins, solution, verbose)) {
+	if (!is_feasible_solution(*ins, solution, verbose)) {
 	info(0, verbose, "invalid solution");
 	}
 
 	// post processing
-	print_stats(verbose, ins, solution, comp_time_ms);
-	make_log(ins, solution, output_name, comp_time_ms, map_name, seed,
+	print_stats(verbose, *ins, solution, comp_time_ms);
+	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed,
 		additional_info, log_short);
 	paths = std::vector< std::list<std::pair<int,int>>>(N);
 	for (const auto& s : solution) {
@@ -288,8 +289,9 @@ void MAPFPlanner::LACAMplan(int limit) {
 	}
 	auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
 	// std::lock_guard<std::mutex> lock(queue_mutex);
-	adg_queue.push(new_adg);
-	new_adg->print();
+	if (check)
+		adg_queue.push(new_adg);
+	// new_adg->print();
 }
 
 void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namespace::ADG> adg)
