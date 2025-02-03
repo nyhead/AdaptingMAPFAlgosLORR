@@ -35,8 +35,8 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 	// }
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
-        // MAPFPlanner::ECBSplan(limit, nullptr);
-		MAPFPlanner::LACAMplan(limit);
+        MAPFPlanner::ECBSplan(limit, nullptr);
+		// MAPFPlanner::LACAMplan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
