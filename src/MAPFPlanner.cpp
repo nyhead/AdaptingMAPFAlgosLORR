@@ -204,34 +204,69 @@ void MAPFPlanner::ECBSplan(int limit,std::shared_ptr<std::vector<std::shared_ptr
 }
 
 void MAPFPlanner::LACAMplan(int limit) {
-	const auto verbose = 1; // default value
-	const auto time_limit_sec = limit; // default value
-	const auto scen_name = ""; // default value
-	const auto seed = 0; // default value
-	auto MT = std::mt19937(seed);
-	const auto map_name = "default_map.txt"; // replace with an appropriate default value
-	const auto output_name = "./build/result.txt"; // default value
-	const auto log_short = false; // default value
-	const auto N = env->num_of_agents; // replace with an appropriate default number of agents
-	//const auto ins = LACAM_PREFIX_Instance(map_name, &MT, N);
-	const auto objective = static_cast<Objective>(0); // default value
-	const auto restart_rate = .001f; // default value
+	const std::string map_name = "default_map.txt";      
+	const std::string scen_name = "";                    
+	const std::string num_str = "1";                 
+	const std::string seed_str = "0";                    
+	const std::string verbose_str = "0";                   
+	const std::string time_limit_sec_str = "3";            
+	const std::string output_name = "./build/result.txt";  
+	const bool log_short = false; 
 
-	// solve
-	auto additional_info = std::string("");
-	const auto deadline = Deadline(time_limit_sec *  1000);
+	// solver parameters defaults
+	const bool flg_no_all = false;
+	const bool flg_no_star = false;
+	const std::string random_insert_prob1_str = "0.001";
+	const std::string random_insert_prob2_str = "0.01";
+	const bool random_insert_init_node = false;
+	const bool flg_no_swap = false;
+	const bool flg_no_multi_thread = false;
+	const std::string pibt_num_str = "10";
+	const bool flg_no_scatter = false;
+	const std::string scatter_margin_str = "10";
+	const bool flg_no_refiner = false;
+	const std::string refiner_num_str = "4";
+	const std::string recursive_rate_str = "0.2";
+	const std::string recursive_time_limit_str = "1";
+	const std::string checkpoints_duration_str = "5";
+
+	// Convert string parameters to numeric types
+	const auto verbose = std::stoi(verbose_str);
+	const auto time_limit_sec = std::stoi(time_limit_sec_str);
+	const auto seed = std::stoi(seed_str);
+	const auto N = env->num_of_agents;
+
+
+	// Set solver parameters based on defaults
+	LACAM_PREFIX_Planner::FLG_SWAP = !flg_no_swap && !flg_no_all;
+	LACAM_PREFIX_Planner::FLG_STAR = !flg_no_star && !flg_no_all;
+	LACAM_PREFIX_Planner::FLG_MULTI_THREAD = !flg_no_multi_thread && !flg_no_all;
+	LACAM_PREFIX_Planner::PIBT_NUM = flg_no_all ? 1 : std::stoi(pibt_num_str);
+	LACAM_PREFIX_Planner::FLG_REFINER = !flg_no_refiner && !flg_no_all;
+	LACAM_PREFIX_Planner::REFINER_NUM = std::stoi(refiner_num_str);
+	LACAM_PREFIX_Planner::FLG_SCATTER = !flg_no_scatter && !flg_no_all;
+	LACAM_PREFIX_Planner::SCATTER_MARGIN = std::stoi(scatter_margin_str);
+	LACAM_PREFIX_Planner::RANDOM_INSERT_PROB1 = flg_no_all ? 0 : std::stof(random_insert_prob1_str);
+	LACAM_PREFIX_Planner::RANDOM_INSERT_PROB2 = flg_no_all ? 0 : std::stof(random_insert_prob2_str);
+	LACAM_PREFIX_Planner::FLG_RANDOM_INSERT_INIT_NODE = random_insert_init_node && !flg_no_all;
+	LACAM_PREFIX_Planner::RECURSIVE_RATE = flg_no_all ? 0 : std::stof(recursive_rate_str);
+	LACAM_PREFIX_Planner::RECURSIVE_TIME_LIMIT = flg_no_all ? 0 : std::stof(recursive_time_limit_str) * 1000;
+	LACAM_PREFIX_Planner::CHECKPOINTS_DURATION = std::stof(checkpoints_duration_str) * 1000;
+
+	// Solve the problem
+
 	if  (!ins)
-		ins = std::make_shared<LACAM_PREFIX_Instance>(env->map, env->cols, env->rows, &MT, N);
+		ins = std::make_shared<LACAM_PREFIX_Instance>(env->map, env->cols, env->rows, N);
 	// const auto V_size = 
 	ins->starts.clear();
 	ins->goals.clear();
 	for (int i = 0; i < env->num_of_agents; i++) {
 
-		auto start = std::find_if(ins->G.V.begin(), ins->G.V.end(),
+		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == env->curr_states.at(i).location;
         });
-		if (start == ins->G.V.end()) {
+		if (start == ins->G->V.end()) {
 			std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
 			std::cerr << "Start Location: " << env->curr_states.at(i).location << std::endl;
 			continue; // Skip this agent
@@ -242,11 +277,11 @@ void MAPFPlanner::LACAMplan(int limit) {
 			ins->goals.push_back(*start);
 			continue;
 		}
-		auto goal = std::find_if(ins->G.V.begin(), ins->G.V.end(),
+		auto goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == env->goal_locations.at(i).front().first;
         });;
-		    if (goal == ins->G.V.end()) {
+		    if (goal == ins->G->V.end()) {
         std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
 		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
         continue; // Skip this agent
@@ -256,9 +291,13 @@ void MAPFPlanner::LACAMplan(int limit) {
 	}
 	if (!ins->is_valid(1)) return;
 
-	const auto solution = solve(*ins, additional_info, verbose - 1, &deadline, &MT,
-							objective, restart_rate);
+	// Solve the problem
+	const auto deadline = Deadline(time_limit_sec * 1000);
+	const auto solution = solve(*ins, verbose - 1, &deadline, seed);
 	const auto comp_time_ms = deadline.elapsed_ms();
+
+
+
 
 	// failure
 	if (solution.empty()) {
@@ -274,10 +313,9 @@ void MAPFPlanner::LACAMplan(int limit) {
 	info(0, verbose, "invalid solution");
 	}
 
-	// post processing
-	print_stats(verbose, *ins, solution, comp_time_ms);
-	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed,
-		additional_info, log_short);
+	// Post processing: print stats and write log
+	print_stats(verbose, &deadline, *ins, solution, comp_time_ms);
+	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed, log_short);
 	paths = std::vector< std::list<std::pair<int,int>>>(N);
 	for (const auto& s : solution) {
 		for (int i = 0; i < s.size(); i++) {

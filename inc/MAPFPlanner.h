@@ -3,7 +3,7 @@
 #include "SharedEnv.h"
 #include "ActionModel.h"
 #include "ECBS.h"
-#include "lacam2.hpp"
+#include <lacam.hpp>
 #include "ADG.h"
 
 #include <mutex>
