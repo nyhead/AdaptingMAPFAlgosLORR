@@ -47,7 +47,7 @@ def main():
         s = ""
         s += f"[{time}] {msg}\n"
         notes_file.write(s)
-    print(args.n)
+    print(msg)
 
 if __name__ == "__main__":
     main()

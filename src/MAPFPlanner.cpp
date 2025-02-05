@@ -35,8 +35,8 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 	// }
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
-        MAPFPlanner::ECBSplan(limit, nullptr);
-		// MAPFPlanner::LACAMplan(limit);
+        // MAPFPlanner::ECBSplan(limit, nullptr);
+		MAPFPlanner::LACAMplan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
@@ -216,7 +216,7 @@ void MAPFPlanner::LACAMplan(int limit) {
 	// solver parameters defaults
 	const bool flg_no_all = false;
 	const bool flg_no_star = false;
-	const std::string random_insert_prob1_str = "0.001";
+	const std::string random_insert_prob1_str = "0.1";
 	const std::string random_insert_prob2_str = "0.01";
 	const bool random_insert_init_node = false;
 	const bool flg_no_swap = false;
@@ -226,8 +226,8 @@ void MAPFPlanner::LACAMplan(int limit) {
 	const std::string scatter_margin_str = "10";
 	const bool flg_no_refiner = false;
 	const std::string refiner_num_str = "4";
-	const std::string recursive_rate_str = "0.2";
-	const std::string recursive_time_limit_str = "1";
+	const std::string recursive_rate_str = "0.5";
+	const std::string recursive_time_limit_str = "2000";
 	const std::string checkpoints_duration_str = "5";
 
 	// Convert string parameters to numeric types
@@ -260,6 +260,7 @@ void MAPFPlanner::LACAMplan(int limit) {
 	// const auto V_size = 
 	ins->starts.clear();
 	ins->goals.clear();
+	std::unordered_map<int, int> goal_location_exists;
 	for (int i = 0; i < env->num_of_agents; i++) {
 
 		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
@@ -281,6 +282,32 @@ void MAPFPlanner::LACAMplan(int limit) {
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == env->goal_locations.at(i).front().first;
         });;
+		if (goal_location_exists.count((*goal)->index)) {
+		std::cerr << "Duplicate goal agent " << i << std::endl;
+
+		int x = (*start)->x, y = (*start)->y;
+		
+		std::vector<std::pair<int, int>> dirs = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+
+		for (auto [dx, dy] : dirs) {
+			        std::cerr << "Trying new goal: Original (" << x << ", " << y 
+                  << ") -> New (" << x + dx << ", " << y + dy << ")" << std::endl;
+			auto temp_goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+				[&](const LACAM_PREFIX_Vertex* n) {
+					// return n->x == x + dx && n->y == y + dy;
+					return n->x == x && n->y == y;
+				});
+
+			if (temp_goal != ins->G->V.end()) {
+				std::cerr << "Goal updated to: (" << (*temp_goal)->x << ", " << (*temp_goal)->y << ")" << std::endl;
+				ins->goals.push_back(*temp_goal);
+				break;
+			}
+		}
+
+		continue;
+	}
+
 		    if (goal == ins->G->V.end()) {
         std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
 		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
@@ -288,6 +315,7 @@ void MAPFPlanner::LACAMplan(int limit) {
     }
 		
 		ins->goals.push_back(*goal);
+		goal_location_exists[(*goal)->index] = 1;
 	}
 	if (!ins->is_valid(1)) return;
 
