@@ -17,8 +17,8 @@ void LNS2_PREFIX_AnytimeBCBS::run()
     bcbs.setHeuristicType(improvements? LNS2_PREFIX_heuristics_type::WDG : LNS2_PREFIX_heuristics_type::ZERO, LNS2_PREFIX_heuristics_type::ZERO);
     bcbs.setTargetReasoning(improvements);
     bcbs.setMutexReasoning(false);
-    bcbs.setConflictSelectionRule(conflict_selection::EARLIEST);
-    bcbs.setNodeSelectionRule(node_selection::NODE_CONFLICTPAIRS);
+    bcbs.setConflictSelectionRule(LNS2_PREFIX_conflict_selection::EARLIEST);
+    bcbs.setNodeSelectionRule(LNS2_PREFIX_node_selection::NODE_CONFLICTPAIRS);
     bcbs.setSavingStats(false);
     bcbs.setHighLevelSolver(high_level_solver_type::ASTAREPS, w);
 

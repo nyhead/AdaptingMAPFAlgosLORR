@@ -8,7 +8,13 @@ prefix = 'LNS2_PREFIX_'  # Replace with your desired prefix
 
 # List of symbols you want to prefix
 conflicting_symbols = [
-    'constraint_type'
+    # 'Time',
+    'node_selection'
+    # 'ConstraintsHasher',
+    # 'conflict_selection'
+    # 'conflict_type',
+    # 'conflict_priority',
+    # 'constraint_type',
     # 'RANDOM_WALK_STEPS',
     # 'HLNode',
     # 'IPMutexPropagation',

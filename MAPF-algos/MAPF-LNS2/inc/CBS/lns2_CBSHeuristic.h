@@ -134,8 +134,8 @@ public:
 	bool PC; // prioritize conflicts
 
 	bool save_stats;
-	conflict_selection conflict_seletion_rule;
-	node_selection node_selection_rule;
+	LNS2_PREFIX_conflict_selection conflict_seletion_rule;
+	LNS2_PREFIX_node_selection node_selection_rule;
 
 	double runtime_build_dependency_graph = 0;
 	double runtime_solve_MVC = 0;
@@ -172,9 +172,9 @@ public:
         inadmissible_heuristic = h;
         if (h == LNS2_PREFIX_heuristics_type::CONFLICT)
         {
-            sum_distance_errors.assign(int(conflict_type::TYPE_COUNT), 0);  //(int(conflict_priority::PRIORITY_COUNT) * int(conflict_type::TYPE_COUNT), 0);
-            sum_cost_errors.assign(int(conflict_type::TYPE_COUNT), 0);
-            num_of_errors.assign(int(conflict_type::TYPE_COUNT), 1);
+            sum_distance_errors.assign(int(LNS2_PREFIX_conflict_type::TYPE_COUNT), 0);  //(int(LNS2_PREFIX_conflict_priority::PRIORITY_COUNT) * int(LNS2_PREFIX_conflict_type::TYPE_COUNT), 0);
+            sum_cost_errors.assign(int(LNS2_PREFIX_conflict_type::TYPE_COUNT), 0);
+            num_of_errors.assign(int(LNS2_PREFIX_conflict_type::TYPE_COUNT), 1);
         }
         else
         {

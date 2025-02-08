@@ -72,11 +72,11 @@ shared_ptr<LNS2_PREFIX_Conflict> LNS2_PREFIX_RectangleReasoning::findRectangleCo
 	auto rectangle = shared_ptr<LNS2_PREFIX_Conflict>(new LNS2_PREFIX_Conflict());
 	rectangle->rectangleConflict(a1, a2, Rs, Rg, Rg_t, constraint1, constraint2);
 	if (type == 2)
-		rectangle->priority = conflict_priority::CARDINAL;
+		rectangle->priority = LNS2_PREFIX_conflict_priority::CARDINAL;
 	else if (type == 1) // && !findRectangleConflict(parent.parent, *conflict))
-		rectangle->priority = conflict_priority::SEMI;
+		rectangle->priority = LNS2_PREFIX_conflict_priority::SEMI;
 	else //if (type == 0 && !findRectangleConflict(parent.parent, *conflict))
-		rectangle->priority = conflict_priority::NON;
+		rectangle->priority = LNS2_PREFIX_conflict_priority::NON;
 	return rectangle;
 }
 
@@ -132,13 +132,13 @@ shared_ptr<LNS2_PREFIX_Conflict> LNS2_PREFIX_RectangleReasoning::findRectangleCo
 							rectangle->rectangleConflict(a1, a2, Rs, Rg, Rg_t, constraint1, constraint2);
                             if (type == 2)
 							{
-								rectangle->priority = conflict_priority::CARDINAL;
+								rectangle->priority = LNS2_PREFIX_conflict_priority::CARDINAL;
 								return rectangle;
 							}
                             else if (type == 1) // && !findRectangleConflict(parent.parent, *conflict))
-								rectangle->priority = conflict_priority::SEMI;
+								rectangle->priority = LNS2_PREFIX_conflict_priority::SEMI;
                             else //if (type == 0 && !findRectangleConflict(parent.parent, *conflict))
-								rectangle->priority = conflict_priority::NON;
+								rectangle->priority = LNS2_PREFIX_conflict_priority::NON;
                         }
                     }
                 }

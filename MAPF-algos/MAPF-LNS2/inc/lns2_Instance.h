@@ -74,15 +74,15 @@ public:
 	string getInstanceName() const { return agent_fname; }
     void savePaths(const string & file_name, const vector<LNS2_PREFIX_Path*>& paths) const;
     bool validateSolution(const vector<LNS2_PREFIX_Path*>& paths, int sum_of_costs, int num_of_colliding_pairs) const;
+	vector<int> my_map;
+	int num_of_agents;
+	vector<int> start_locations;
+	vector<int> goal_locations;
 private:
 	  // int moves_offset[MOVE_COUNT];
-	  vector<bool> my_map;
 	  string map_fname;
 	  string agent_fname;
 
-	  int num_of_agents;
-	  vector<int> start_locations;
-	  vector<int> goal_locations;
 
 	  bool nathan_benchmark = true;
 	  bool loadMap();

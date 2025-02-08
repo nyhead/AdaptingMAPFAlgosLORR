@@ -15,8 +15,8 @@ void LNS2_PREFIX_AnytimeEECBS::run()
     ecbs.setHeuristicType(LNS2_PREFIX_heuristics_type::WDG, LNS2_PREFIX_heuristics_type::GLOBAL);
     ecbs.setTargetReasoning(true);
     ecbs.setMutexReasoning(false);
-    ecbs.setConflictSelectionRule(conflict_selection::EARLIEST);
-    ecbs.setNodeSelectionRule(node_selection::NODE_CONFLICTPAIRS);
+    ecbs.setConflictSelectionRule(LNS2_PREFIX_conflict_selection::EARLIEST);
+    ecbs.setNodeSelectionRule(LNS2_PREFIX_node_selection::NODE_CONFLICTPAIRS);
     ecbs.setSavingStats(false);
     preprocessing_time = ecbs.runtime_preprocessing;
     sum_of_distances = 0;

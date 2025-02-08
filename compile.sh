@@ -4,7 +4,7 @@ mkdir build
 
 # build exec for cpp
 
-cmake -B build ./ -DPYTHON=false -DCMAKE_BUILD_TYPE=Release
+cmake -B build ./ -DPYTHON=false -DCMAKE_BUILD_TYPE=Debug
 make -C build -j$(nproc)
 
 

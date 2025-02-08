@@ -43,39 +43,39 @@ std::ostream& operator<<(std::ostream& os, const LNS2_PREFIX_Conflict& conflict)
 {
 	switch (conflict.priority)
 	{
-		case conflict_priority::CARDINAL:
+		case LNS2_PREFIX_conflict_priority::CARDINAL:
 			os << "cardinal ";
 			break;
-		case conflict_priority::PSEUDO_CARDINAL:
+		case LNS2_PREFIX_conflict_priority::PSEUDO_CARDINAL:
 			os << "pseudo-cardinal ";
 			break;
-		case conflict_priority::SEMI:
+		case LNS2_PREFIX_conflict_priority::SEMI:
 			os << "semi-cardinal ";
 			break;
-		case conflict_priority::NON:
+		case LNS2_PREFIX_conflict_priority::NON:
 			os << "non-cardinal ";
 			break;
-        case conflict_priority::PRIORITY_COUNT:
+        case LNS2_PREFIX_conflict_priority::PRIORITY_COUNT:
             break;
     }
 	switch (conflict.type)
 	{
-		case conflict_type::STANDARD:
+		case LNS2_PREFIX_conflict_type::STANDARD:
 			os << "standard";
 			break;
-		case conflict_type::RECTANGLE:
+		case LNS2_PREFIX_conflict_type::RECTANGLE:
 			os << "rectangle";
 			break;
-		case conflict_type::CORRIDOR:
+		case LNS2_PREFIX_conflict_type::CORRIDOR:
 			os << "corrdior";
 			break;
-		case conflict_type::TARGET:
+		case LNS2_PREFIX_conflict_type::TARGET:
 			os << "target";
 			break;
-		case conflict_type::MUTEX:
+		case LNS2_PREFIX_conflict_type::MUTEX:
 			os << "mutex";
 			break;
-	    case conflict_type::TYPE_COUNT:
+	    case LNS2_PREFIX_conflict_type::TYPE_COUNT:
             break;
     }
 	os << " conflict:  " << conflict.a1 << " with ";

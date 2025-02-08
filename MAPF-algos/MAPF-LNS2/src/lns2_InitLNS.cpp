@@ -37,9 +37,9 @@ LNS2_PREFIX_InitLNS::LNS2_PREFIX_InitLNS(const LNS2_PREFIX_Instance& instance, v
 
 bool LNS2_PREFIX_InitLNS::run()
 {
-    start_time = Time::now();
+    start_time = LNS2_PREFIX_Time::now();
     bool succ = getInitialSolution();
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     iteration_stats.emplace_back(neighbor.agents.size(), sum_of_costs, runtime, "PP", 0, num_of_colliding_pairs);
     if (screen >= 3)
         printPath();
@@ -168,7 +168,7 @@ bool LNS2_PREFIX_InitLNS::run()
             if (screen >= 2)
                 printCollisionGraph();
         }
-        runtime = ((fsec)(Time::now() - start_time)).count();
+        runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
         sum_of_costs += neighbor.sum_of_costs - neighbor.old_sum_of_costs;
         if (screen >= 1)
             cout << "Iteration " << iteration_stats.size() << ", "
@@ -209,7 +209,7 @@ bool LNS2_PREFIX_InitLNS::runGCBS()
     gcbs.setBypass(true);
     gcbs.setTargetReasoning(true);
 
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     double T = time_limit - runtime;
     if (!iteration_stats.empty()) // replan
         T = min(T, replan_time_limit);
@@ -256,7 +256,7 @@ bool LNS2_PREFIX_InitLNS::runPBS()
 
     LNS2_PREFIX_PBS pbs(search_engines, path_table, screen - 1);
     // pbs.setInitialPath(initial_paths);
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     double T = time_limit - runtime;
     if (!iteration_stats.empty()) // replan
         T = min(T, replan_time_limit);
@@ -304,11 +304,11 @@ bool LNS2_PREFIX_InitLNS::runPP()
     auto p = shuffled_agents.begin();
     neighbor.sum_of_costs = 0;
     neighbor.colliding_pairs.clear();
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     double T = min(time_limit - runtime, replan_time_limit);
-    auto time = Time::now();
+    auto time = LNS2_PREFIX_Time::now();
     LNS2_PREFIX_ConstraintTable constraint_table(instance.num_of_cols, instance.map_size, nullptr, &path_table);
-    while (p != shuffled_agents.end() && ((fsec)(Time::now() - time)).count() < T)
+    while (p != shuffled_agents.end() && ((fsec)(LNS2_PREFIX_Time::now() - time)).count() < T)
     {
         int id = *p;
         agents[id].path = agents[id].path_planner->findPath(constraint_table);
@@ -321,7 +321,7 @@ bool LNS2_PREFIX_InitLNS::runPP()
         remaining_agents--;
         if (screen >= 3)
         {
-            runtime = ((fsec)(Time::now() - start_time)).count();
+            runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
             cout << "After agent " << id << ": Remaining agents = " << remaining_agents <<
                  ", colliding pairs = " << neighbor.colliding_pairs.size() <<
                  ", LL nodes = " << agents[id].path_planner->getNumExpanded() <<
@@ -391,7 +391,7 @@ bool LNS2_PREFIX_InitLNS::getInitialSolution()
         sum_of_costs += (int)agents[id].path.size() - 1;
         remaining_agents--;
         path_table.insertPath(agents[id].id, agents[id].path);
-        runtime = ((fsec)(Time::now() - start_time)).count();
+        runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
         if (screen >= 3)
         {
             cout << "After agent " << id << ": Remaining agents = " << remaining_agents <<

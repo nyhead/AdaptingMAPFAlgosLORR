@@ -546,10 +546,10 @@ bool LNS2_PREFIX_GCBS::solve(double _time_limit)
             }
             switch (curr->conflict->type)
             {
-                case  conflict_type::TARGET:
+                case  LNS2_PREFIX_conflict_type::TARGET:
                     num_target_conflicts++;
                     break;
-                case conflict_type::STANDARD:
+                case LNS2_PREFIX_conflict_type::STANDARD:
                     num_standard_conflicts++;
                     break;
                 default:
@@ -567,7 +567,7 @@ bool LNS2_PREFIX_GCBS::solve(double _time_limit)
 
 void LNS2_PREFIX_GCBS::addConstraints(const LNS2_PREFIX_GCBSNode* curr, LNS2_PREFIX_GCBSNode* child1, LNS2_PREFIX_GCBSNode* child2) const
 {
-    if (disjoint_splitting && curr->conflict->type == conflict_type::STANDARD)
+    if (disjoint_splitting && curr->conflict->type == LNS2_PREFIX_conflict_type::STANDARD)
     {
         int first = (bool)(rand() % 2);
         if (first) // disjoint splitting on the first agent

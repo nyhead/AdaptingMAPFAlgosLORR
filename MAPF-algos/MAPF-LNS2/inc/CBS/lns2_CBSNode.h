@@ -2,7 +2,7 @@
 #include "lns2_common.h"
 #include "lns2_Conflict.h"
 
-enum node_selection { NODE_RANDOM, NODE_H, NODE_DEPTH, NODE_CONFLICTS, NODE_CONFLICTPAIRS, NODE_MVC };
+enum class LNS2_PREFIX_node_selection { NODE_RANDOM, NODE_H, NODE_DEPTH, NODE_CONFLICTS, NODE_CONFLICTPAIRS, NODE_MVC };
 
 
 class LNS2_PREFIX_HLNode // a virtual base class for high-level node
@@ -176,15 +176,15 @@ public:
 };
 
 
-struct ConstraintsHasher // Hash a CT node by constraints on one agent
+struct LNS2_PREFIX_ConstraintsHasher // Hash a CT node by constraints on one agent
 {
 	int a{};
 	const LNS2_PREFIX_HLNode* n{};
-	ConstraintsHasher(int a, LNS2_PREFIX_HLNode* n) : a(a), n(n) {};
+	LNS2_PREFIX_ConstraintsHasher(int a, LNS2_PREFIX_HLNode* n) : a(a), n(n) {};
 
 	struct EqNode
 	{
-		bool operator() (const ConstraintsHasher& c1, const ConstraintsHasher& c2) const
+		bool operator() (const LNS2_PREFIX_ConstraintsHasher& c1, const LNS2_PREFIX_ConstraintsHasher& c2) const
 		{
 			if(c1.a != c2.a)
 				return false;
@@ -222,7 +222,7 @@ struct ConstraintsHasher // Hash a CT node by constraints on one agent
 
 	struct Hasher
 	{
-		std::size_t operator()(const ConstraintsHasher& entry) const
+		std::size_t operator()(const LNS2_PREFIX_ConstraintsHasher& entry) const
 		{
 			auto curr = entry.n;
 			size_t cons_hash = 0;

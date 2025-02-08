@@ -465,7 +465,7 @@ void LNS2_PREFIX_CBSHeuristic::buildCardinalConflictGraph(LNS2_PREFIX_CBSNode& c
 	num_of_CGedges = 0;
 	for (const auto& conflict : curr.conflicts)
 	{
-		if (conflict->priority == conflict_priority::CARDINAL)
+		if (conflict->priority == LNS2_PREFIX_conflict_priority::CARDINAL)
 		{
 			int a1 = conflict->a1;
 			int a2 = conflict->a2;
@@ -491,7 +491,7 @@ bool LNS2_PREFIX_CBSHeuristic::buildDependenceGraph(LNS2_PREFIX_CBSNode& node, v
 		int idx = a1 * num_of_agents + a2;
         if (CG[a1 * num_of_agents + a2] > 0)
             continue;
-		if (conflict->priority == conflict_priority::CARDINAL)
+		if (conflict->priority == LNS2_PREFIX_conflict_priority::CARDINAL)
 		{
             CG[a1 * num_of_agents + a2] = 1;
             CG[a2 * num_of_agents + a1] = 1;
@@ -519,7 +519,7 @@ bool LNS2_PREFIX_CBSHeuristic::buildDependenceGraph(LNS2_PREFIX_CBSNode& node, v
 		if (CG[idx])
 		{
             num_of_CGedges++;
-			conflict->priority = conflict_priority::PSEUDO_CARDINAL; // the two agents are dependent, although resolving this conflict might not increase the cost
+			conflict->priority = LNS2_PREFIX_conflict_priority::PSEUDO_CARDINAL; // the two agents are dependent, although resolving this conflict might not increase the cost
 		}
 	}
 	runtime_build_dependency_graph += (double)(clock() - start_time) / CLOCKS_PER_SEC;
@@ -551,7 +551,7 @@ bool LNS2_PREFIX_CBSHeuristic::buildWeightedDependencyGraph(LNS2_PREFIX_CBSNode&
 		}
 		else
 		{
-			bool cardinal = conflict->priority == conflict_priority::CARDINAL;
+			bool cardinal = conflict->priority == LNS2_PREFIX_conflict_priority::CARDINAL;
 			if (!cardinal && !mutex_reasoning) // using merging LNS2_PREFIX_MDD methods before runing 2-agent instance
 			{
 				cardinal = dependent(a1, a2, node);
@@ -580,9 +580,9 @@ bool LNS2_PREFIX_CBSHeuristic::buildWeightedDependencyGraph(LNS2_PREFIX_CBSNode&
 		{
             return false;
 		}
-		if (conflict->priority != conflict_priority::CARDINAL && CG[idx] > 0)
+		if (conflict->priority != LNS2_PREFIX_conflict_priority::CARDINAL && CG[idx] > 0)
 		{
-			conflict->priority = conflict_priority::PSEUDO_CARDINAL; // the two agents are dependent, although resolving this conflict might not increase the cost
+			conflict->priority = LNS2_PREFIX_conflict_priority::PSEUDO_CARDINAL; // the two agents are dependent, although resolving this conflict might not increase the cost
 		}
 	}
 
