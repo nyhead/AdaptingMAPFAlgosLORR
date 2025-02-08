@@ -30,13 +30,14 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		// 	planner_thread.reset();
 		// }
 	// if (!check) {
-	// 	MAPFPlanner::LACAMplan(limit);
-	// 	// check = true;
+	// 	MAPFPlanner::LNS2Plan(limit);
+	// 	check = true;
 	// }
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
         // MAPFPlanner::ECBSplan(limit, nullptr);
-		MAPFPlanner::LACAMplan(limit);
+		// MAPFPlanner::LACAMplan(limit);
+		MAPFPlanner::LNS2Plan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
@@ -202,7 +203,131 @@ void MAPFPlanner::ECBSplan(int limit,std::shared_ptr<std::vector<std::shared_ptr
 
 
 }
+void MAPFPlanner::LNS2Plan(int limit)
+{
+	    // Set default values for all parameters.
+    // Input files and instance parameters.
+    string mapFile = "default_map.txt";         // input file for map
+    string agentsFile = "default_agents.txt";     // input file for agents
+    int agentNum = 0;                             // number of agents
 
+    // Output file names.
+    string outputFile = "result";                 // output file name (no extension)
+    string outputPathsFile = "paths.txt";         // output file for paths
+    string statsFile = "stats.txt";               // output stats file
+
+    // General experiment parameters.
+    double cutoffTime = limit;                   // cutoff time in seconds
+    int screen = 0;                               // screen option (0: none; 1: LNS results; etc.)
+    int seed = 0;                                 // random seed (0 by default)
+
+    // Solver selection and options.
+    string solverType = "LNS";                    // choose among "LNS", "A-BCBS", "A-EECBS"
+    bool sipp = true;                             // use SIPP as the single-agent solver
+
+    // Parameters for LNS.
+    bool initLNS = true;                          // use LNS for initial solutions if needed
+    int neighborSize = 8;                         // size of the neighborhood
+    int maxIterations = 0;                        // maximum number of iterations
+    string initAlgo = "PP";                       // initial MAPF algorithm ("EECBS", "PP", etc.)
+    string replanAlgo = "PP";                     // replanning MAPF algorithm ("EECBS", "CBS", "PP")
+    string destoryStrategy = "Adaptive";          // heuristics for finding subgroups
+    string initDestoryStrategy = "Adaptive";      // heuristics for initial subgroup finding
+
+    // Parameters for PIBT.
+    int pibtWindow = 5;                           // window size for winPIBT
+    bool winPibtSoftmode = true;                  // winPIBT soft mode
+
+    // Set up the PIBT options.
+    PIBTPPS_option pipp_option;
+    pipp_option.windowSize = pibtWindow;
+    pipp_option.winPIBTSoft = winPibtSoftmode;
+
+    // Seed the random number generator.
+    srand(static_cast<unsigned int>(time(0)));
+    srand(seed); // Note: If seed is zero this call may be redundant.
+
+    // Create the instance from the map and agents files.
+    // Instance instance(mapFile, agentsFile, agentNum);
+	LNS2_PREFIX_Instance instance;
+	
+	instance.my_map = env->map;
+	instance.num_of_cols = env->cols;
+	instance.num_of_rows = env->rows;
+	instance.map_size = instance.num_of_cols*instance.num_of_rows;
+	instance.num_of_agents = env->num_of_agents;
+
+	std::unordered_map<int, int> goal_location_exists;
+
+	for (int i = 0; i < env->num_of_agents; i++) {
+		instance.start_locations.push_back(env->curr_states.at(i).location);
+		if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
+			instance.goal_locations.push_back(env->curr_states.at(i).location);
+			continue;
+		}
+		instance.goal_locations.push_back(env->goal_locations[i].front().first);
+		goal_location_exists[env->goal_locations[i].front().first] = 1;
+		
+	}
+    // Choose and run the solver based on the default selection.
+    if (solverType == "LNS")
+    {
+        LNS2_PREFIX_LNS lns(instance, cutoffTime,
+                initAlgo,
+                replanAlgo,
+                destoryStrategy,
+                neighborSize,
+                maxIterations,
+                initLNS,
+                initDestoryStrategy,
+                sipp,
+                screen,
+                pipp_option);
+        bool succ = lns.run();
+        if (succ)
+        {
+			paths = std::vector< std::list<std::pair<int,int>>>(instance.num_of_agents);
+			for (const auto &agent : lns.agents)
+			{
+				for (const auto &state : agent.path)
+					paths[agent.id].emplace_back(instance.getRowCoordinate(state.location),instance.getColCoordinate(state.location));
+			}
+	
+			auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
+			std::lock_guard<std::mutex> lock(queue_mutex);
+			adg_queue.push(new_adg);
+			new_adg->print();
+	
+	
+			check = true;
+            lns.validateSolution();
+            lns.writePathsToFile(outputPathsFile);
+        }
+        lns.writeResultToFile(outputFile);
+        lns.writeIterStatsToFile(statsFile);
+    }
+    else if (solverType == "A-BCBS")  // Anytime BCBS (w, 1)
+    {
+        LNS2_PREFIX_AnytimeBCBS bcbs(instance, cutoffTime, screen);
+        bcbs.run();
+        bcbs.validateSolution();
+        bcbs.writeResultToFile(outputFile + ".csv");
+        bcbs.writeIterStatsToFile(statsFile);
+    }
+    else if (solverType == "A-EECBS")  // Anytime EECBS
+    {
+        LNS2_PREFIX_AnytimeEECBS eecbs(instance, cutoffTime, screen);
+        eecbs.run();
+        eecbs.validateSolution();
+        eecbs.writeResultToFile(outputFile + ".csv");
+        eecbs.writeIterStatsToFile(statsFile);
+    }
+    else
+    {
+        cerr << "Solver " << solverType << " does not exist!" << endl;
+        exit(-1);
+    }
+}
 void MAPFPlanner::LACAMplan(int limit) {
 	const std::string map_name = "default_map.txt";      
 	const std::string scen_name = "";                    
@@ -365,10 +490,10 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 	auto get_x = [&](int k) { return k % env->cols; };
   	auto get_y = [&](int k) { return k / env->cols; };
     actions = vector<Action>(env->curr_states.size(), Action::NA);
-	std::cout << "num of agents:" << env->num_of_agents<<std::endl;
 	int num_finished = 0;
     for (int i = 0; i < env->num_of_agents; i++)
     {
+		std::cout << "executing action of agent" << i <<std::endl;
         if (adg->past_locs[i] >= (*adg)[i].size()) {
 			actions[i] = Action::W;
 			num_finished++;

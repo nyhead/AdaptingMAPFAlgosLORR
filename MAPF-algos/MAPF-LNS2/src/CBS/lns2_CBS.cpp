@@ -207,19 +207,19 @@ void LNS2_PREFIX_CBS::computeSecondPriorityForConflict(LNS2_PREFIX_Conflict& con
 	int count[2] = {0, 0};
 	switch (conflict_seletion_rule)
 	{
-	case conflict_selection::RANDOM:
+	case LNS2_PREFIX_conflict_selection::RANDOM:
 		conflict.secondary_priority = 0;
 		break;
-	case conflict_selection::EARLIEST:
+	case LNS2_PREFIX_conflict_selection::EARLIEST:
 		switch (conflict.type)
 		{
-		case conflict_type::STANDARD:
-		case conflict_type::RECTANGLE:
-		case conflict_type::TARGET:
-		case conflict_type::MUTEX:
+		case LNS2_PREFIX_conflict_type::STANDARD:
+		case LNS2_PREFIX_conflict_type::RECTANGLE:
+		case LNS2_PREFIX_conflict_type::TARGET:
+		case LNS2_PREFIX_conflict_type::MUTEX:
 			conflict.secondary_priority = get<3>(conflict.constraint1.front());
 			break;
-		case conflict_type::CORRIDOR:
+		case LNS2_PREFIX_conflict_type::CORRIDOR:
 			conflict.secondary_priority = min(get<2>(conflict.constraint1.front()),
 											  get<3>(conflict.constraint1.front()));
 			break;
@@ -227,7 +227,7 @@ void LNS2_PREFIX_CBS::computeSecondPriorityForConflict(LNS2_PREFIX_Conflict& con
 			break;
 		}
 		break;
-	case conflict_selection::CONFLICTS:
+	case LNS2_PREFIX_conflict_selection::CONFLICTS:
 		for (const auto& c : node.conflicts)
 		{
 			if (c->a1 == conflict.a1 || c->a2 == conflict.a1)
@@ -288,15 +288,15 @@ void LNS2_PREFIX_CBS::computeConflictPriority(shared_ptr<LNS2_PREFIX_Conflict>& 
 
 	if (cardinal1 && cardinal2)
 	{
-		con->priority = conflict_priority::CARDINAL;
+		con->priority = LNS2_PREFIX_conflict_priority::CARDINAL;
 	}
 	else if (cardinal1 || cardinal2)
 	{
-		con->priority = conflict_priority::SEMI;
+		con->priority = LNS2_PREFIX_conflict_priority::SEMI;
 	}
 	else
 	{
-		con->priority = conflict_priority::NON;
+		con->priority = LNS2_PREFIX_conflict_priority::NON;
 	}
 }
 
@@ -316,7 +316,7 @@ void LNS2_PREFIX_CBS::classifyConflicts(LNS2_PREFIX_CBSNode &node)
 
 		computeConflictPriority(con, node);
 
-		if (con->priority == conflict_priority::CARDINAL && heuristic_helper.type == LNS2_PREFIX_heuristics_type::ZERO)
+		if (con->priority == LNS2_PREFIX_conflict_priority::CARDINAL && heuristic_helper.type == LNS2_PREFIX_heuristics_type::ZERO)
 		{
 			computeSecondPriorityForConflict(*con, node);
 			node.conflicts.push_back(con);
@@ -341,7 +341,7 @@ void LNS2_PREFIX_CBS::classifyConflicts(LNS2_PREFIX_CBSNode &node)
 		}
 
 		// Target Reasoning
-		if (con->type == conflict_type::TARGET)
+		if (con->type == LNS2_PREFIX_conflict_type::TARGET)
 		{
 			computeSecondPriorityForConflict(*con, node);
 			node.conflicts.push_back(con);
@@ -1316,19 +1316,19 @@ bool LNS2_PREFIX_CBS::solve(double _time_limit, int _cost_lowerbound, int _cost_
 				}
 				switch (curr->conflict->type)
 				{
-				case conflict_type::RECTANGLE:
+				case LNS2_PREFIX_conflict_type::RECTANGLE:
 					num_rectangle_conflicts++;
 					break;
-				case conflict_type::CORRIDOR: 
+				case LNS2_PREFIX_conflict_type::CORRIDOR: 
 					num_corridor_conflicts++;
 					break;
-				case  conflict_type::TARGET:
+				case  LNS2_PREFIX_conflict_type::TARGET:
 					num_target_conflicts++;
 					break;
-				case conflict_type::STANDARD:
+				case LNS2_PREFIX_conflict_type::STANDARD:
 					num_standard_conflicts++;
 					break;
-				case conflict_type::MUTEX:
+				case LNS2_PREFIX_conflict_type::MUTEX:
 					num_mutex_conflicts++;
 					break;
 				default:
@@ -1340,7 +1340,7 @@ bool LNS2_PREFIX_CBS::solve(double _time_limit, int _cost_lowerbound, int _cost_
 					num_open++;
 				else if (curr->chosen_from == "focal")
 					num_focal++;
-				if (curr->conflict->priority == conflict_priority::CARDINAL)
+				if (curr->conflict->priority == LNS2_PREFIX_conflict_priority::CARDINAL)
 					num_cardinal_conflicts++;
 				curr->clear();
 			}
@@ -1389,7 +1389,7 @@ bool LNS2_PREFIX_CBS::terminate(LNS2_PREFIX_HLNode* curr)
 
 void LNS2_PREFIX_CBS::addConstraints(const LNS2_PREFIX_HLNode* curr, LNS2_PREFIX_HLNode* child1, LNS2_PREFIX_HLNode* child2) const
 {
-	if (disjoint_splitting && curr->conflict->type == conflict_type::STANDARD)
+	if (disjoint_splitting && curr->conflict->type == LNS2_PREFIX_conflict_type::STANDARD)
 	{
 		int first = (bool)(rand() % 2);
 		if (first) // disjoint splitting on the first agent
@@ -1556,7 +1556,7 @@ bool LNS2_PREFIX_CBS::generateRoot()
             runtime = (double)(clock() - start) / CLOCKS_PER_SEC;
             if (runtime > time_limit)
             {
-                cout << "Time out when generating the root CT node" << endl;
+                cout << "LNS2_PREFIX_Time out when generating the root CT node" << endl;
                 delete root;
                 return false;
             }

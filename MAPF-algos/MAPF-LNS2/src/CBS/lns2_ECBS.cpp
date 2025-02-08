@@ -173,19 +173,19 @@ bool LNS2_PREFIX_ECBS::solve(double time_limit, int _cost_lowerbound)
 		}
 		switch (curr->conflict->type)
 		{
-		case conflict_type::RECTANGLE:
+		case LNS2_PREFIX_conflict_type::RECTANGLE:
 			num_rectangle_conflicts++;
 			break;
-		case conflict_type::CORRIDOR:
+		case LNS2_PREFIX_conflict_type::CORRIDOR:
 			num_corridor_conflicts++;
 			break;
-		case  conflict_type::TARGET:
+		case  LNS2_PREFIX_conflict_type::TARGET:
 			num_target_conflicts++;
 			break;
-		case conflict_type::STANDARD:
+		case LNS2_PREFIX_conflict_type::STANDARD:
 			num_standard_conflicts++;
 			break;
-		case conflict_type::MUTEX:
+		case LNS2_PREFIX_conflict_type::MUTEX:
 			num_mutex_conflicts++;
 			break;
 		default:
@@ -197,7 +197,7 @@ bool LNS2_PREFIX_ECBS::solve(double time_limit, int _cost_lowerbound)
 			num_open++;
 		else if (curr->chosen_from == "focal")
 			num_focal++;
-		if (curr->conflict->priority == conflict_priority::CARDINAL)
+		if (curr->conflict->priority == LNS2_PREFIX_conflict_priority::CARDINAL)
 			num_cardinal_conflicts++;
         if (!curr->children.empty())
             heuristic_helper.updateOnlineHeuristicErrors(*curr); // update online heuristic errors
@@ -297,7 +297,7 @@ bool LNS2_PREFIX_ECBS::generateRoot()
         runtime = (double)(clock() - start) / CLOCKS_PER_SEC;
 		if (runtime > time_limit)
         {
-		    cout << "Time out when generating the root CT node" << endl;
+		    cout << "LNS2_PREFIX_Time out when generating the root CT node" << endl;
             delete root;
 		    return false;
         }
@@ -635,7 +635,7 @@ void LNS2_PREFIX_ECBS::classifyConflicts(LNS2_PREFIX_ECBSNode &node)
                (int)paths[a2]->size() - 1 == min_f_vals[a2]) // the path of at least one agent is its shortest path
 			    computeConflictPriority(con, node);
 
-		/*if (con->priority == conflict_priority::CARDINAL && heuristic_helper.type == LNS2_PREFIX_heuristics_type::ZERO)
+		/*if (con->priority == LNS2_PREFIX_conflict_priority::CARDINAL && heuristic_helper.type == LNS2_PREFIX_heuristics_type::ZERO)
 		{
 			computeSecondPriorityForConflict(*con, node);
 			node.conflicts.push_back(con);
@@ -660,7 +660,7 @@ void LNS2_PREFIX_ECBS::classifyConflicts(LNS2_PREFIX_ECBSNode &node)
 		}*/
 
 		// Target Reasoning
-		if (con->type == conflict_type::TARGET)
+		if (con->type == LNS2_PREFIX_conflict_type::TARGET)
 		{
 			computeSecondPriorityForConflict(*con, node);
 			node.conflicts.push_back(con);
@@ -695,7 +695,7 @@ void LNS2_PREFIX_ECBS::classifyConflicts(LNS2_PREFIX_ECBSNode &node)
 			if (rectangle != nullptr)
 			{
                 if (!PC)
-                    rectangle->priority = conflict_priority::UNKNOWN;
+                    rectangle->priority = LNS2_PREFIX_conflict_priority::UNKNOWN;
 				computeSecondPriorityForConflict(*rectangle, node);
 				node.conflicts.push_back(rectangle);
 				continue;
@@ -764,15 +764,15 @@ void LNS2_PREFIX_ECBS::computeConflictPriority(shared_ptr<LNS2_PREFIX_Conflict>&
 
 	if (cardinal1 && cardinal2)
 	{
-		con->priority = conflict_priority::CARDINAL;
+		con->priority = LNS2_PREFIX_conflict_priority::CARDINAL;
 	}
 	else if (cardinal1 || cardinal2)
 	{
-		con->priority = conflict_priority::SEMI;
+		con->priority = LNS2_PREFIX_conflict_priority::SEMI;
 	}
 	else
 	{
-		con->priority = conflict_priority::NON;
+		con->priority = LNS2_PREFIX_conflict_priority::NON;
 	}
 }
 

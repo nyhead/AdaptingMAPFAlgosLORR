@@ -27,8 +27,8 @@ shared_ptr<LNS2_PREFIX_Conflict> LNS2_PREFIX_MutexReasoning::findMutexConflict(i
     swapped = true;
   }
 
-	ConstraintsHasher c_1(a1, &node);
-	ConstraintsHasher c_2(a2, &node);
+	LNS2_PREFIX_ConstraintsHasher c_1(a1, &node);
+	LNS2_PREFIX_ConstraintsHasher c_2(a2, &node);
 
   shared_ptr<LNS2_PREFIX_Conflict> mutex_conflict = nullptr;
   if (lookupTable.find(c_1) != lookupTable.end()){

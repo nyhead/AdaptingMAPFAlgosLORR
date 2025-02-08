@@ -582,7 +582,7 @@ LNS2_PREFIX_SyncMDD::~LNS2_PREFIX_SyncMDD()
 
 LNS2_PREFIX_MDD* LNS2_PREFIX_MDDTable::findMDD(LNS2_PREFIX_HLNode& node, int agent) const
 {
-    ConstraintsHasher c(agent, &node);
+    LNS2_PREFIX_ConstraintsHasher c(agent, &node);
     auto got = lookupTable[c.a].find(c);
     if (got != lookupTable[c.a].end())
         return got->second;
@@ -592,7 +592,7 @@ LNS2_PREFIX_MDD* LNS2_PREFIX_MDDTable::findMDD(LNS2_PREFIX_HLNode& node, int age
 
 LNS2_PREFIX_MDD * LNS2_PREFIX_MDDTable::getMDD(LNS2_PREFIX_HLNode& node, int id, size_t mdd_levels)
 {
-	ConstraintsHasher c(id, &node);
+	LNS2_PREFIX_ConstraintsHasher c(id, &node);
 	auto got = lookupTable[c.a].find(c);
 	if (got != lookupTable[c.a].end())
 	{
@@ -611,7 +611,7 @@ LNS2_PREFIX_MDD * LNS2_PREFIX_MDDTable::getMDD(LNS2_PREFIX_HLNode& node, int id,
 		mdd->buildMDD(ct, search_engines[id]);
 	if (!lookupTable.empty())
 	{
-		// ConstraintsHasher c(id, &node);
+		// LNS2_PREFIX_ConstraintsHasher c(id, &node);
 		lookupTable[c.a][c] = mdd;
 	}
 	accumulated_runtime += (double)(clock() - t) / CLOCKS_PER_SEC;

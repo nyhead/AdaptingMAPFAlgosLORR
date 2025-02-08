@@ -127,8 +127,8 @@ public:
 private:
 	int max_num_of_mdds = 10000; // per agent
 
-	vector<unordered_map<ConstraintsHasher, LNS2_PREFIX_MDD*, 
-		ConstraintsHasher::Hasher, ConstraintsHasher::EqNode> >lookupTable;
+	vector<unordered_map<LNS2_PREFIX_ConstraintsHasher, LNS2_PREFIX_MDD*, 
+		LNS2_PREFIX_ConstraintsHasher::Hasher, LNS2_PREFIX_ConstraintsHasher::EqNode> >lookupTable;
 
 	const vector<LNS2_PREFIX_ConstraintTable>& initial_constraints;
 	const vector<LNS2_PREFIX_SingleAgentSolver*>& search_engines;

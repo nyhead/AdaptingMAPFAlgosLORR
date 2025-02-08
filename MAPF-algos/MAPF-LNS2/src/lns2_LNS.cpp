@@ -10,7 +10,7 @@ LNS2_PREFIX_LNS::LNS2_PREFIX_LNS(const LNS2_PREFIX_Instance& instance, double ti
          use_init_lns(use_init_lns),init_destory_name(init_destory_name),
          path_table(instance.map_size), pipp_option(pipp_option)
 {
-    start_time = Time::now();
+    start_time = LNS2_PREFIX_Time::now();
     replan_time_limit = time_limit / 100;
     if (destory_name == "Adaptive")
     {
@@ -35,7 +35,7 @@ LNS2_PREFIX_LNS::LNS2_PREFIX_LNS(const LNS2_PREFIX_Instance& instance, double ti
     agents.reserve(N);
     for (int i = 0; i < N; i++)
         agents.emplace_back(instance, i, use_sipp);
-    preprocessing_time = ((fsec)(Time::now() - start_time)).count();
+    preprocessing_time = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     if (screen >= 2)
         cout << "Pre-processing time = " << preprocessing_time << " seconds." << endl;
 }
@@ -50,9 +50,9 @@ bool LNS2_PREFIX_LNS::run()
     }
 
     initial_solution_runtime = 0;
-    start_time = Time::now();
+    start_time = LNS2_PREFIX_Time::now();
     bool succ = getInitialSolution();
-    initial_solution_runtime = ((fsec)(Time::now() - start_time)).count();
+    initial_solution_runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     if (!succ && initial_solution_runtime < time_limit)
     {
         if (use_init_lns)
@@ -71,14 +71,14 @@ bool LNS2_PREFIX_LNS::run()
                 initial_sum_of_costs = init_lns->sum_of_costs;
                 sum_of_costs = initial_sum_of_costs;
             }
-            initial_solution_runtime = ((fsec)(Time::now() - start_time)).count();
+            initial_solution_runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
         }
         else // use random restart
         {
             while (!succ && initial_solution_runtime < time_limit)
             {
                 succ = getInitialSolution();
-                initial_solution_runtime = ((fsec)(Time::now() - start_time)).count();
+                initial_solution_runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
                 restart_times++;
             }
         }
@@ -102,7 +102,7 @@ bool LNS2_PREFIX_LNS::run()
 
     while (runtime < time_limit && iteration_stats.size() <= num_of_iterations)
     {
-        runtime =((fsec)(Time::now() - start_time)).count();
+        runtime =((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
         if(screen >= 1)
             validateSolution();
         if (ALNS)
@@ -167,7 +167,7 @@ bool LNS2_PREFIX_LNS::run()
                 destroy_weights[selected_neighbor] =
                         (1 - decay_factor) * destroy_weights[selected_neighbor];
         }
-        runtime = ((fsec)(Time::now() - start_time)).count();
+        runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
         sum_of_costs += neighbor.sum_of_costs - neighbor.old_sum_of_costs;
         if (screen >= 1)
             cout << "Iteration " << iteration_stats.size() << ", "
@@ -250,8 +250,8 @@ bool LNS2_PREFIX_LNS::runEECBS()
     ecbs.setHeuristicType(LNS2_PREFIX_heuristics_type::WDG, LNS2_PREFIX_heuristics_type::GLOBAL);
     ecbs.setTargetReasoning(true);
     ecbs.setMutexReasoning(false);
-    ecbs.setConflictSelectionRule(conflict_selection::EARLIEST);
-    ecbs.setNodeSelectionRule(node_selection::NODE_CONFLICTPAIRS);
+    ecbs.setConflictSelectionRule(LNS2_PREFIX_conflict_selection::EARLIEST);
+    ecbs.setNodeSelectionRule(LNS2_PREFIX_node_selection::NODE_CONFLICTPAIRS);
     ecbs.setSavingStats(false);
     double w;
     if (iteration_stats.empty())
@@ -259,7 +259,7 @@ bool LNS2_PREFIX_LNS::runEECBS()
     else
         w = 1.1; // replan
     ecbs.setHighLevelSolver(high_level_solver_type::EES, w);
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     double T = time_limit - runtime;
     if (!iteration_stats.empty()) // replan
         T = min(T, replan_time_limit);
@@ -312,11 +312,11 @@ bool LNS2_PREFIX_LNS::runCBS()
     cbs.setHeuristicType(LNS2_PREFIX_heuristics_type::WDG, LNS2_PREFIX_heuristics_type::ZERO);
     cbs.setTargetReasoning(true);
     cbs.setMutexReasoning(false);
-    cbs.setConflictSelectionRule(conflict_selection::EARLIEST);
-    cbs.setNodeSelectionRule(node_selection::NODE_CONFLICTPAIRS);
+    cbs.setConflictSelectionRule(LNS2_PREFIX_conflict_selection::EARLIEST);
+    cbs.setNodeSelectionRule(LNS2_PREFIX_node_selection::NODE_CONFLICTPAIRS);
     cbs.setSavingStats(false);
     cbs.setHighLevelSolver(high_level_solver_type::ASTAR, 1);
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     double T = time_limit - runtime; // time limit
     if (!iteration_stats.empty()) // replan
         T = min(T, replan_time_limit);
@@ -363,18 +363,18 @@ bool LNS2_PREFIX_LNS::runPP()
     int remaining_agents = (int)shuffled_agents.size();
     auto p = shuffled_agents.begin();
     neighbor.sum_of_costs = 0;
-    runtime = ((fsec)(Time::now() - start_time)).count();
+    runtime = ((fsec)(LNS2_PREFIX_Time::now() - start_time)).count();
     double T = time_limit - runtime; // time limit
     if (!iteration_stats.empty()) // replan
         T = min(T, replan_time_limit);
-    auto time = Time::now();
+    auto time = LNS2_PREFIX_Time::now();
     LNS2_PREFIX_ConstraintTable constraint_table(instance.num_of_cols, instance.map_size, &path_table);
-    while (p != shuffled_agents.end() && ((fsec)(Time::now() - time)).count() < T)
+    while (p != shuffled_agents.end() && ((fsec)(LNS2_PREFIX_Time::now() - time)).count() < T)
     {
         int id = *p;
         if (screen >= 3)
             cout << "Remaining agents = " << remaining_agents <<
-                 ", remaining time = " << T - ((fsec)(Time::now() - time)).count() << " seconds. " << endl
+                 ", remaining time = " << T - ((fsec)(LNS2_PREFIX_Time::now() - time)).count() << " seconds. " << endl
                  << "LNS2_PREFIX_Agent " << agents[id].id << endl;
         agents[id].path = agents[id].path_planner->findPath(constraint_table);
         if (agents[id].path.empty()) break;

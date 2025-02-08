@@ -5,7 +5,10 @@
 #include "ECBS.h"
 #include <lacam.hpp>
 #include "ADG.h"
-
+#include "lns2_LNS.h"
+#include "lns2_AnytimeBCBS.h"
+#include "lns2_AnytimeEECBS.h"
+#include "lns2_pibt.h"
 #include <mutex>
 #include <queue>
 #include <thread>
@@ -23,6 +26,7 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	// void CBSplan(int limit, std::vector<Action> & actions);
+	void LNS2Plan(int limit);
 	void LACAMplan(int limit);
 	void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
 	// void fillInstance()
