@@ -1,7 +1,7 @@
 project(lifelong)
 
 cmake_minimum_required(VERSION 3.16)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 17 "-fuse-ld=lld")
 
 set(CMAKE_EXE_LINKER_FLAGS)
 
@@ -19,8 +19,8 @@ endif()
 message(STATUS "PYTHON: ${PYTHON}")
 
 IF(NOT CMAKE_BUILD_TYPE)
-    SET(CMAKE_BUILD_TYPE "DEBUG")
-    # SET(CMAKE_BUILD_TYPE "RELEASE")
+    # SET(CMAKE_BUILD_TYPE "DEBUG")
+    SET(CMAKE_BUILD_TYPE "RELEASE")
     #SET(CMAKE_BUILD_TYPE "RELWITHDEBINFO")
     #SET(CMAKE_BUILD_TYPE "MINSIZEREL")
 ENDIF()
@@ -33,8 +33,10 @@ include_directories("default_planner")
 include_directories("MAPF-algos/EECBS/inc")
 
 include_directories("MAPF-algos/lacam3/lacam3/include")
+include_directories("MAPF-algos/MAPF-LNS2/inc" "MAPF-algos/MAPF-LNS2/inc/CBS" "MAPF-algos/MAPF-LNS2/inc/PIBT")
 
-file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/EECBS/src/*.cpp", "MAPF-algos/lacam3/lacam3/src/*.cpp")
+# file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/MAPF-LNS2/src/*.cpp" "MAPF-algos/MAPF-LNS2/src/CBS/*.cpp" "MAPF-algos/MAPF-LNS2/src/PIBT/*.cpp")
+file(GLOB SOURCES "src/*.cpp" "default_planner/*.cpp"  "MAPF-algos/EECBS/src/*.cpp", "MAPF-algos/lacam3/lacam3/src/*.cpp" "MAPF-algos/MAPF-LNS2/src/*.cpp" "MAPF-algos/MAPF-LNS2/src/CBS/*.cpp" "MAPF-algos/MAPF-LNS2/src/PIBT/*.cpp")
 
 # Find Boost
 ADD_DEFINITIONS(-DBOOST_LOG_DYN_LINK)
