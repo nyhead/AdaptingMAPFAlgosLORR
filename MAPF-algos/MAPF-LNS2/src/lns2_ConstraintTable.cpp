@@ -187,6 +187,12 @@ void LNS2_PREFIX_ConstraintTable::insert2CAT(const LNS2_PREFIX_Path& path)
         cat.resize(map_size);
         cat_goals.resize(map_size, MAX_TIMESTEP);
     }
+    // std::cout << "Path goal" << path.back().location << std::endl;
+    if (cat_goals[path.back().location] != MAX_TIMESTEP) {
+        std::cout << "Path goal " << path.back().location << std::endl;
+        std::cout << "Cat goal " << cat_goals[path.back().location] << std::endl;
+        std::cout << "Max Timestep " << MAX_TIMESTEP << std::endl;
+    }
     assert(cat_goals[path.back().location] == MAX_TIMESTEP);
     cat_goals[path.back().location] = path.size() - 1;
     for (auto timestep = (int)path.size() - 1; timestep >= 0; timestep--)
