@@ -36,8 +36,8 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
         // MAPFPlanner::ECBSplan(limit, nullptr);
-		// MAPFPlanner::LACAMplan(limit);
-		MAPFPlanner::LNS2Plan(limit);
+		MAPFPlanner::LACAMplan(limit);
+		// MAPFPlanner::LNS2Plan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
@@ -405,6 +405,7 @@ void MAPFPlanner::LACAMplan(int limit) {
 	for (int i = 0; i < env->num_of_agents; i++) {
 
 		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+		
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == env->curr_states.at(i).location;
         });
@@ -414,7 +415,7 @@ void MAPFPlanner::LACAMplan(int limit) {
 			continue; // Skip this agent
 		}
 		ins->starts.push_back(*start);
-
+		int x = (*start)->x, y = (*start)->y;
 		if (env->goal_locations[i].size() == 0) {
 			ins->goals.push_back(*start);
 			continue;
@@ -425,14 +426,9 @@ void MAPFPlanner::LACAMplan(int limit) {
         });;
 		if (goal_location_exists.count((*goal)->index)) {
 		std::cerr << "Duplicate goal agent " << i << std::endl;
-
-		int x = (*start)->x, y = (*start)->y;
-		
 		std::vector<std::pair<int, int>> dirs = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
 
-		for (auto [dx, dy] : dirs) {
-			        std::cerr << "Trying new goal: Original (" << x << ", " << y 
-                  << ") -> New (" << x + dx << ", " << y + dy << ")" << std::endl;
+
 			auto temp_goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
 				[&](const LACAM_PREFIX_Vertex* n) {
 					// return n->x == x + dx && n->y == y + dy;
@@ -442,10 +438,7 @@ void MAPFPlanner::LACAMplan(int limit) {
 			if (temp_goal != ins->G->V.end()) {
 				std::cerr << "Goal updated to: (" << (*temp_goal)->x << ", " << (*temp_goal)->y << ")" << std::endl;
 				ins->goals.push_back(*temp_goal);
-				break;
 			}
-		}
-
 		continue;
 	}
 
@@ -490,14 +483,15 @@ void MAPFPlanner::LACAMplan(int limit) {
 		for (int i = 0; i < s.size(); i++) {
 			auto t = s[i];
 			paths[i].emplace_back(
-				t->index / env->cols, t->index % env->cols
+				t->x, t->y
 			);
 		}
 	}
-	auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
 	// std::lock_guard<std::mutex> lock(queue_mutex);
-	if (check)
+	if (check) {
+		auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
 		adg_queue.push(new_adg);
+	}
 	// new_adg->print();
 }
 
@@ -519,12 +513,15 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 			std::cout << "Agent " << i << " real location doesn't match" << std::endl;
 			std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
 			std::cout << "Agent " << i << " adg location " << (*adg)[i][adg->past_locs[i]]->start.first << "," << (*adg)[i][adg->past_locs[i]]->start.second << std::endl;
-			adg->print();
-			adg->past_locs[i]--;
-			(*adg)[i][adg->past_locs[i]]->status = ADG_namespace::node_status::STAGED;
+			return;
+			// adg->print();
+			// adg->past_locs[i]--;
+			// (*adg)[i][adg->past_locs[i]]->status = ADG_namespace::node_status::STAGED;
 		}
 
         auto& plan = (*adg)[i];
+		std:: cout << "past locs" << adg->past_locs[i] << std::endl;
+		std:: cout << "node" <<  plan[adg->past_locs[i]]->start.first << " " << plan[adg->past_locs[i]]->start.second << std::endl;
         std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
         Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
 
