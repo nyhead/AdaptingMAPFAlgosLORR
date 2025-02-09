@@ -319,6 +319,22 @@ void MAPFPlanner::LNS2Plan(int limit)
         LNS2_PREFIX_AnytimeEECBS eecbs(instance, cutoffTime, screen);
         eecbs.run();
         eecbs.validateSolution();
+		paths = std::vector< std::list<std::pair<int,int>>>(instance.num_of_agents);
+
+		for (int i = 0; i < instance.num_of_agents; i++) {
+			for (int j = 0; j < eecbs.solution[i].size(); j++) {
+				auto t = eecbs.solution[i].at(j);
+				paths[i].emplace_back(instance.getRowCoordinate(t.location),instance.getColCoordinate(t.location));
+			}
+		}					
+
+		auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
+		std::lock_guard<std::mutex> lock(queue_mutex);
+		adg_queue.push(new_adg);
+		new_adg->print();
+
+
+		check = true;	
         eecbs.writeResultToFile(outputFile + ".csv");
         eecbs.writeIterStatsToFile(statsFile);
     }
@@ -493,7 +509,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 	int num_finished = 0;
     for (int i = 0; i < env->num_of_agents; i++)
     {
-		std::cout << "executing action of agent" << i <<std::endl;
+		// std::cout << "executing action of agent" << i <<std::endl;
         if (adg->past_locs[i] >= (*adg)[i].size()) {
 			actions[i] = Action::W;
 			num_finished++;
