@@ -168,6 +168,9 @@ void PathTableWC::deletePath(int agent_id)
 
 int PathTableWC::getFutureNumOfCollisions(int loc, int time) const
 {
+    if (goals[loc] != MAX_TIMESTEP) {
+        std::cout << "location" << loc/256 << "," << loc%256 << " goals loc" << goals[loc] << std::endl;
+    }
     assert(goals[loc] == MAX_TIMESTEP);
     int rst = 0;
     if (!table.empty() && (int)table[loc].size() > time)

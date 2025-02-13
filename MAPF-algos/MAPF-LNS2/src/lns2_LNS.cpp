@@ -147,7 +147,7 @@ bool LNS2_PREFIX_LNS::run()
 
         if (replan_algo_name == "EECBS")
             succ = runEECBS();
-        else if (replan_algo_name == "LNS2_PREFIX_CBS")
+        else if (replan_algo_name == "CBS")
             succ = runCBS();
         else if (replan_algo_name == "PP")
             succ = runPP();

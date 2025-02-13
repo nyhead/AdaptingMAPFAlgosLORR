@@ -221,8 +221,8 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 
     // General experiment parameters.
     double cutoffTime = limit;                   // cutoff time in seconds
-    int screen = 0;                               // screen option (0: none; 1: LNS results; etc.)
-    int seed = 0;                                 // random seed (0 by default)
+    int screen = 1;                               // screen option (0: none; 1: LNS results; etc.)
+    int seed = 1234;                                 // random seed (0 by default)
 
     // Solver selection and options.
     string solverType = "LNS";                    // choose among "LNS", "A-BCBS", "A-EECBS"
@@ -263,9 +263,23 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 	std::unordered_map<int, int> goal_location_exists;
 	if (!commit_cut) {
 			for (int i = 0; i < env->num_of_agents; i++) {
-				instance.start_locations.push_back(env->curr_states.at(i).location);
+				int start = env->curr_states.at(i).location;
+				instance.start_locations.push_back(start);
 				if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
-					instance.goal_locations.push_back(env->curr_states.at(i).location);
+					int y = instance.getRowCoordinate(start), x = instance.getColCoordinate(start); 
+					std::vector<std::pair<int, int>> dirs = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1,1}, {1,-1}, {-1,1}, {-1,-1}};
+					int nstart = y*env->cols + x;
+					int j_d = 0;
+					int multiplier = 1;
+					while (goal_location_exists.count(nstart) > 0) {
+						int dy = dirs[j_d].first * multiplier, dx = dirs[j_d].second * multiplier; 
+						nstart = (y + dy)*env->cols + (x + dx);
+						j_d = (j_d + 1) % dirs.size(); 
+						multiplier++;
+					}
+					instance.goal_locations.push_back(nstart);
+					goal_location_exists[nstart] = 1;
+					// instance.goal_locations.push_back(env->curr_states.at(i).location);
 					continue;
 				}
 				instance.goal_locations.push_back(env->goal_locations[i].front().first);
@@ -284,18 +298,30 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 			int goal = env->goal_locations[i].front().first;
 			
 			if ((*commit_cut)[i])  {
-				std::cout << "agent"  << (*commit_cut)[i]->id << " timestep " << (*commit_cut)[i]->id << "start " << (*commit_cut)[i]->start.first << "," << (*commit_cut)[i]->start.second << " goal" << (*commit_cut)[i]->goal.first << "," << (*commit_cut)[i]->goal.second   << std::endl;
+				
 			// 	std::cout << "reading commit cut" << std::endl;
 				start = (*commit_cut)[i]->start.first * env->cols + (*commit_cut)[i]->start.second;
 				goal = *getSecondLocation(env, i);
 			}
-
+			std::cout << "agent "  << i << " start " << start/env->cols << "," << start % env->cols << " goal" << goal / env->cols << "," << goal % env->cols   << std::endl;
 			instance.start_locations.push_back(start);
 			instance.goal_locations.push_back(goal);
 			goal_location_exists[goal] = 1;
 		}
 		std::cout << "reading commit cut finished" << std::endl;
 	}
+
+	for (int i = 0; i < env->num_of_agents; i++) {
+		if (instance.start_locations[i] == instance.goal_locations[i]) {
+			std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
+			continue;
+		}
+		std::cout << "start agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
+		std::cout << "goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
+	}
+ 
+
+
     // Choose and run the solver based on the default selection.
     if (solverType == "LNS")
     {
@@ -319,7 +345,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 				for (const auto &state : agent.path)
 					paths[agent.id].emplace_back(instance.getRowCoordinate(state.location),instance.getColCoordinate(state.location));
 			}
-	
+			if (commit_cut) std::cout << "creating adg in commit_cut" << std::endl;
 			auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
 			std::lock_guard<std::mutex> lock(queue_mutex);
 			adg_queue.push(new_adg);
