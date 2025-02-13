@@ -26,7 +26,7 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	// void CBSplan(int limit, std::vector<Action> & actions);
-	void LNS2Plan(int limit);
+	void LNS2Plan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
 	void LACAMplan(int limit);
 	void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
 	// void fillInstance()

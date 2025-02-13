@@ -42,13 +42,17 @@ namespace ADG_namespace {
                 v->start = p;
                 v->status = node_status::STAGED;
                 std::shared_ptr<Node> v_prev = nullptr;
-            
+                if (paths[i].size() == 1) {
+                    v->goal = std::make_pair(p.first, p.second);
+                    plans[i].push_back(v);
+                    continue;
+                }
                 ++it; // Move to the next point in the path
                 for (size_t k = 1; it != paths[i].end(); ++it, ++k) {
                     std::pair<int, int> p_k = *it;
                     v->goal = p_k;
-                
                     plans[i].push_back(v);
+                
                     if (v_prev) {
                         v_prev->edges.push_back(v); // Add Type 1 dependency
                     }
@@ -63,6 +67,7 @@ namespace ADG_namespace {
                     v->incoming_edges.push_back(v_prev);
                 }
             }
+            
 
             // Step 2: Add Type 2 dependencies
             for (size_t i = 0; i < N; ++i) {
@@ -71,11 +76,11 @@ namespace ADG_namespace {
                         if (i != j) {
                             for (size_t l = 0; l < plans[j].size(); ++l) {
                                 int o_k = k, o_l = l; //offsets 
-                                o_k += adjoin ? past_locs[i] + 1 : 0;
-                                o_l += adjoin ? past_locs[j] + 1 : 0;
+                                // o_k += adjoin ? past_locs[i] + 1 : 0;
+                                // o_l += adjoin ? past_locs[j] + 1 : 0;
                                 if (plans[i][o_k]->start == plans[j][o_l]->goal &&
                                     plans[i][o_k]->timestep <= plans[j][o_l]->timestep) {
-                                        plans[i][o_k]->edges.push_back(plans[j][o_l]);
+                                        // plans[i][o_k]->edges.push_back(plans[j][o_l]);
                                         plans[j][o_l]->incoming_edges.push_back(plans[i][o_k]);
                                     break;
                                 }
@@ -90,7 +95,7 @@ namespace ADG_namespace {
             for (const auto& plan : plans) {
                 for (const auto& n: plan) {
                     std::cout << '(' << n->id << ' ' << n->timestep 
-                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")) ";
+                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")), ";
                 }
                 std::cout << std::endl;
 
@@ -104,8 +109,8 @@ namespace ADG_namespace {
                     << ", (" << edge->start.first << "," << edge->start.second << "), (" << edge->goal.first << "," << edge->goal.second << ")) ";
 
                     }
-                    std::cout << '(' << n->id << ' ' << n->timestep 
-                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")) ";
+                    std::cout << ", (" << n->id << ' ' << n->timestep 
+                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")), ";
 
                     std::cout  << "edges: ";
                     for (const auto& edge: n->edges) {
