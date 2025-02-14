@@ -34,8 +34,8 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
         // MAPFPlanner::ECBSplan(limit, nullptr);
-		// MAPFPlanner::LACAMplan(limit);
-		MAPFPlanner::LNS2Plan(limit);
+		MAPFPlanner::LACAMplan(limit);
+		// MAPFPlanner::LNS2Plan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
@@ -455,55 +455,73 @@ void MAPFPlanner::LACAMplan(int limit) {
 	ins->starts.clear();
 	ins->goals.clear();
 	std::unordered_map<int, int> goal_location_exists;
-	for (int i = 0; i < env->num_of_agents; i++) {
+    for (int i = 0; i < env->num_of_agents; i++) {
+        auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+            [&](const LACAM_PREFIX_Vertex* n) {
+                return n->index == env->curr_states.at(i).location;
+            });
+        if (start == ins->G->V.end()) {
+            std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
+            ins->starts.push_back(nullptr); // Handle error appropriately
+            continue;
+        }
+        ins->starts.push_back(*start);
+        int x = (*start)->x, y = (*start)->y;
 
-		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
-		
-        [&](const LACAM_PREFIX_Vertex* n) {
-            return n->index == env->curr_states.at(i).location;
-        });
-		if (start == ins->G->V.end()) {
-			std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
-			std::cerr << "Start Location: " << env->curr_states.at(i).location << std::endl;
-			continue; // Skip this agent
-		}
-		ins->starts.push_back(*start);
-		int x = (*start)->x, y = (*start)->y;
-		if (env->goal_locations[i].size() == 0) {
-			ins->goals.push_back(*start);
-			continue;
-		}
-		auto goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
-        [&](const LACAM_PREFIX_Vertex* n) {
-            return n->index == env->goal_locations.at(i).front().first;
-        });;
-		if (goal_location_exists.count((*goal)->index)) {
-		std::cerr << "Duplicate goal agent " << i << std::endl;
-		std::vector<std::pair<int, int>> dirs = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+        if (env->goal_locations[i].empty()) {
+            ins->goals.push_back(*start);
+            continue;
+        }
 
+        auto goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+            [&](const LACAM_PREFIX_Vertex* n) {
+                return n->index == env->goal_locations[i].front().first;
+            });
 
-			auto temp_goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
-				[&](const LACAM_PREFIX_Vertex* n) {
-					// return n->x == x + dx && n->y == y + dy;
-					return n->x == x && n->y == y;
-				});
+        if (goal != ins->G->V.end() && !goal_location_exists.count((*goal)->index)) {
+            ins->goals.push_back(*goal);
+            goal_location_exists[(*goal)->index] = 1;
+            continue;
+        }
 
-			if (temp_goal != ins->G->V.end()) {
-				std::cerr << "Goal updated to: (" << (*temp_goal)->x << ", " << (*temp_goal)->y << ")" << std::endl;
-				ins->goals.push_back(*temp_goal);
-			}
-		continue;
-	}
+        // Handle duplicate or invalid goal
+        std::cerr << "Duplicate or invalid goal for agent " << i << ". Finding alternative." << std::endl;
+        const std::vector<std::pair<int, int>> dirs = {{0,1}, {0,-1}, {1,0}, {-1,0}, {1,1}, {1,-1}, {-1,1}, {-1,-1}};
+        LACAM_PREFIX_Vertex* temp_goal = nullptr;
+        int multiplier = 1;
+        const int max_attempts = 100;
+        int attempts = 0;
 
-		    if (goal == ins->G->V.end()) {
-        std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
-		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
-        continue; // Skip this agent
+        while (!temp_goal && attempts < max_attempts) {
+            for (const auto& [dy, dx] : dirs) {
+                int new_x = x + dx * multiplier;
+                int new_y = y + dy * multiplier;
+                if (new_x < 0 || new_x >= env->cols || new_y < 0 || new_y >= env->rows) continue;
+
+                int index = new_y * env->cols + new_x;
+                auto it = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+                    [&](const LACAM_PREFIX_Vertex* v) {
+                        return v->index == index;
+                    });
+
+                if (it != ins->G->V.end() && !goal_location_exists.count(index)) {
+                    temp_goal = *it;
+                    break;
+                }
+            }
+            multiplier++;
+            attempts++;
+        }
+
+        if (temp_goal) {
+            ins->goals.push_back(temp_goal);
+            goal_location_exists[temp_goal->index] = 1;
+        } else {
+            std::cerr << "Failed to find valid goal for agent " << i << ". Using start." << std::endl;
+            ins->goals.push_back(*start);
+            goal_location_exists[(*start)->index] = 1;
+        }
     }
-		
-		ins->goals.push_back(*goal);
-		goal_location_exists[(*goal)->index] = 1;
-	}
 	if (!ins->is_valid(1)) return;
 
 	// Solve the problem
