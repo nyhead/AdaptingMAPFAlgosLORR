@@ -146,46 +146,49 @@ namespace ADG_namespace {
 
             std::queue<std::shared_ptr<Node>> desired;
             for (int i = 0; i < plans.size(); i++) {
-                int counter = 1;
-                // if (past_locs[i] == plans[i].size()) continue;
+                int lookahead = 3;
+                std::shared_ptr<Node> selected = nullptr;
                 for (int j = past_locs[i]; j < plans[i].size(); j++) {
-                    if (counter == 3) {
-                    desired.push(plans[i][j]);
+                    if (--lookahead == 0) {
+                    selected = plans[i][j];
                     break;
                     }
-                    counter++;
                 }
+
+                if (!selected && !plans[i].empty())
+                    selected = plans[i].back();
+
+                if (selected)
+                    desired.push(selected);
             }
             return desired;
         }
 
         std::vector<std::shared_ptr<Node>> computeCommitCut() {
-            std::vector<std::shared_ptr<Node>> commit_cut; 
             auto desired = computeDesiredSet();
-
+            std::vector<std::shared_ptr<Node>> commit_cut; 
             std::unordered_set<std::shared_ptr<Node>> reachable;
+            
+
             while (!desired.empty()) {
                 auto p = desired.front();
                 desired.pop();
-                reachable.insert(p);
-                
-                for (auto u : p->incoming_edges) {
-                    if (reachable.find(u) == reachable.end()) {
+                if (reachable.insert(p).second) { // if the element was inserted                    
+                    for (auto u : p->incoming_edges) {
                         desired.push(u);
                     }
                 }
+                
             }
 
             for (int j = 0; j < plans.size(); j++) {
                 std::shared_ptr<Node> latest = nullptr;
-                for (auto p: reachable) {
+                for (const auto& p: reachable) {
                     // std::cout << "reachable id " << p->id << std::endl;
                     if (p->id != j) continue;
-                    if (!latest) { 
+                    if (!latest || p->timestep > latest->timestep) { 
                         latest = p;
-                        continue;
                     }
-                    if (latest->timestep <= p->timestep) latest = p;
 
                 }
                 // if (latest)
