@@ -34,8 +34,8 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
  	if (adg_queue.empty()) {
         // Solve with ECBS and create a new ADG
         // MAPFPlanner::ECBSplan(limit, nullptr);
-		MAPFPlanner::LACAMplan(limit);
-		// MAPFPlanner::LNS2Plan(limit);
+		// MAPFPlanner::LACAMplan(limit);
+		MAPFPlanner::LNS2Plan(limit);
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
         if (adg->is_finished) {
@@ -53,6 +53,14 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
                 getActions(actions, adg);
             }
         } else {
+			// if (!planner_thread) {
+			// 	auto commit_cut = std::vector<std::shared_ptr<ADG_namespace::Node>>();
+			// 	for (int i = 0; i < env->num_of_agents; i++) {
+			// 		commit_cut.push_back((*adg)[i].back());
+			// 	}
+			// 	commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(commit_cut);
+			// 	planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LNS2Plan, this, 60, commit_cut_ptr);
+			// }
             // Keep executing the current ADG
             getActions(actions, adg);
         }
@@ -624,7 +632,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 			// if ((*adg)[i].size() - adg->past_locs[i] == 3 && !commit_cut_ptr) {
 			// 	std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
 
-			// 	commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
+				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
 
 
 			// 	planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LNS2Plan, this, 60, commit_cut_ptr);
