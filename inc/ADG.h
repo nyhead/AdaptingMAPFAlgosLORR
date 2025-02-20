@@ -37,6 +37,7 @@ namespace ADG_namespace {
             for (size_t i = 0; i < N; ++i) {
                 auto it = paths[i].begin();
                 std::pair<int, int> p = *it;
+                goals.push_back(paths[i].back());
                 auto v = std::make_shared<Node>();
                 v->id = i;
                 v->start = p;
@@ -66,6 +67,16 @@ namespace ADG_namespace {
                     v->timestep =  v_prev->timestep + 1;
                     v->incoming_edges.push_back(v_prev);
                 }
+                // v = std::make_shared<Node>();
+                // v->id = i;
+                // v->start = goals[i];
+                // v->status = node_status::STAGED;
+                // v->timestep =  v_prev->timestep + 1;
+                // if (v_prev) {
+                //     v_prev->edges.push_back(v); // Add Type 1 dependency
+                // }
+                // v->incoming_edges.push_back(v_prev);
+                // plans[i].push_back(v);
             }
             
 
@@ -200,6 +211,7 @@ namespace ADG_namespace {
         }
         bool is_finished = false;
         std::vector<int> past_locs;
+        std::vector<std::pair<int,int>> goals;
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
         std::unordered_set<std::shared_ptr<Node>> visited;
