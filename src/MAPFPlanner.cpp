@@ -295,27 +295,35 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 				
 			}
 	} else {
-		for (int i = 0; i < env->num_of_agents; i++) {
-			std::cout << "starting to read commit cut for agent " << i << std::endl;
-			int start = (*adg_queue.front())[i].back()->goal.first * env->cols + (*adg_queue.front())[i].back()->goal.second; 
+        for (int i = 0; i < env->num_of_agents; i++) {
+            if (!(*commit_cut)[i]) continue;
 
+            int start_y = (*commit_cut)[i]->goal.first;
+            int start_x = (*commit_cut)[i]->goal.second;
+            int start = start_y * env->cols + start_x;
+			instance.start_locations.push_back(start);
 			if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
-				instance.goal_locations.push_back(env->curr_states.at(i).location);
+				int y = instance.getRowCoordinate(start), x = instance.getColCoordinate(start); 
+				std::vector<std::pair<int, int>> dirs = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}, {1,1}, {1,-1}, {-1,1}, {-1,-1}};
+				int nstart = y*env->cols + x;
+				int j_d = 0;
+				int multiplier = 1;
+				while (goal_location_exists.count(nstart) > 0) {
+					int dy = dirs[j_d].first * multiplier, dx = dirs[j_d].second * multiplier; 
+					nstart = (y + dy)*env->cols + (x + dx);
+					j_d = (j_d + 1) % dirs.size(); 
+					multiplier++;
+				}
+				instance.goal_locations.push_back(nstart);
+				goal_location_exists[nstart] = 1;
+				// instance.goal_locations.push_back(env->curr_states.at(i).location);
 				continue;
 			}
-			int goal = env->goal_locations[i].front().first;
-			
-			if ((*commit_cut)[i])  {
-				
-			// 	std::cout << "reading commit cut" << std::endl;
-				start = (*commit_cut)[i]->start.first * env->cols + (*commit_cut)[i]->start.second;
-				goal = *getSecondLocation(env, i);
-			}
-			std::cout << "agent "  << i << " start " << start/env->cols << "," << start % env->cols << " goal" << goal / env->cols << "," << goal % env->cols   << std::endl;
-			instance.start_locations.push_back(start);
-			instance.goal_locations.push_back(goal);
-			goal_location_exists[goal] = 1;
-		}
+			instance.goal_locations.push_back(env->goal_locations[i].front().first);
+			goal_location_exists[env->goal_locations[i].front().first] = 1;			
+
+
+        }		
 		std::cout << "reading commit cut finished" << std::endl;
 	}
 
@@ -582,21 +590,26 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 	int num_finished = 0;
     for (int i = 0; i < env->num_of_agents; i++)
     {
-		int stop_index = (*adg)[i].size();
+		int stop_id = (*adg)[i].size();
 		if (commit_cut_ptr && commit_cut_ptr->at(i)) {
-			stop_index = commit_cut_ptr->at(i)->timestep;
+			stop_id = commit_cut_ptr->at(i)->timestep+1;
 		}
-		// std::cout << "executing action of agent" << i <<std::endl;
-        if (adg->past_locs[i] >= stop_index) {
+
+		auto curr_loc = lineariseCoords(env->curr_states[i].location);
+		// std::cout << "agent " << i << " stop loc" << stop_loc.first << stop_loc.second << " curr loc" << curr_loc.first << curr_loc.second << "past loc " << adg->past_locs[i] << std::endl;
+        // if (curr_loc == stop_loc  ||  adg->past_locs[i] >= (*adg)[i].size()) {
+		if (adg->past_locs[i] >= stop_id) {
+
 			actions[i] = Action::W;
 			num_finished++;
+			// std::cout << "agent finished " << i << std::endl;
             continue;
         }
-		if (lineariseCoords(env->curr_states[i].location) != (*adg)[i][adg->past_locs[i]]->start) {
+		if (curr_loc != (*adg)[i][adg->past_locs[i]]->start) {
 			std::cout << "Agent " << i << " real location doesn't match" << std::endl;
 			std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
 			std::cout << "Agent " << i << " adg location " << (*adg)[i][adg->past_locs[i]]->start.first << "," << (*adg)[i][adg->past_locs[i]]->start.second << std::endl;
-			return;
+			continue;
 			// adg->print();
 			// adg->past_locs[i]--;
 			// (*adg)[i][adg->past_locs[i]]->status = ADG_namespace::node_status::STAGED;
@@ -622,21 +635,25 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
         if (!waiting_for_dependencies) {
 			node->status = ADG_namespace::node_status::ONGOING;
 			if (validateAction(action, node, i)) {
-			node->status = ADG_namespace::node_status::COMPLETED;
+				node->status = ADG_namespace::node_status::COMPLETED;
 			}
         } 
 
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
             adg->past_locs[i]++;
-			// if ((*adg)[i].size() - adg->past_locs[i] == 3 && !commit_cut_ptr) {
-			// 	std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
+			if ((*adg)[i].size() - adg->past_locs[i] == 3 && !commit_cut_ptr) {
+				// if (!commit_cut_ptr) {
+				std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
+				// std::vector<std::shared_ptr<ADG_namespace::Node>> cut;
+				// for (int i=0;i<env->num_of_agents; i++) {
+				// 	cut.push_back((*adg)[i].back());
+				// }
+				commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
+				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(cut);
 
-				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
-
-
-			// 	planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LNS2Plan, this, 60, commit_cut_ptr);
-			// }
+				planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LNS2Plan, this, 60, commit_cut_ptr);
+			}
         }
 
 
