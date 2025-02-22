@@ -296,10 +296,12 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 			}
 	} else {
         for (int i = 0; i < env->num_of_agents; i++) {
-            if (!(*commit_cut)[i]) continue;
-
-            int start_y = (*commit_cut)[i]->goal.first;
-            int start_x = (*commit_cut)[i]->goal.second;
+			int start_y = (*adg_queue.front()).goals[i].first;
+            int start_x = (*adg_queue.front()).goals[i].second;
+            if ((*commit_cut)[i]) {
+				start_y = (*commit_cut)[i]->goal.first;
+				start_x = (*commit_cut)[i]->goal.second;
+			}
             int start = start_y * env->cols + start_x;
 			instance.start_locations.push_back(start);
 			if (env->goal_locations[i].size() == 0 || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
@@ -308,7 +310,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 				int nstart = y*env->cols + x;
 				int j_d = 0;
 				int multiplier = 1;
-				while (goal_location_exists.count(nstart) > 0) {
+				while (goal_location_exists.count(nstart) > 0 && !env->map[nstart]) {
 					int dy = dirs[j_d].first * multiplier, dx = dirs[j_d].second * multiplier; 
 					nstart = (y + dy)*env->cols + (x + dx);
 					j_d = (j_d + 1) % dirs.size(); 
@@ -642,7 +644,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
             adg->past_locs[i]++;
-			if ((*adg)[i].size() - adg->past_locs[i] == 3 && !commit_cut_ptr) {
+			if ((*adg)[i].size() - adg->past_locs[i] == adg->lookahead && !commit_cut_ptr) {
 				// if (!commit_cut_ptr) {
 				std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
 				// std::vector<std::shared_ptr<ADG_namespace::Node>> cut;

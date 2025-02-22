@@ -157,10 +157,10 @@ namespace ADG_namespace {
 
             std::queue<std::shared_ptr<Node>> desired;
             for (int i = 0; i < plans.size(); i++) {
-                int lookahead = 3;
+                int c = lookahead;
                 std::shared_ptr<Node> selected = nullptr;
                 for (int j = past_locs[i]; j < plans[i].size(); j++) {
-                    if (--lookahead == 0) {
+                    if (--c == 0) {
                     selected = plans[i][j];
                     break;
                     }
@@ -212,6 +212,7 @@ namespace ADG_namespace {
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
+        const int lookahead = 20;
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
         std::unordered_set<std::shared_ptr<Node>> visited;
