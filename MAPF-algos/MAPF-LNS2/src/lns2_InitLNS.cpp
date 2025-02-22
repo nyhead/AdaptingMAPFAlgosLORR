@@ -385,6 +385,12 @@ bool LNS2_PREFIX_InitLNS::getInitialSolution()
     for (auto id : neighbor.agents)
     {
         agents[id].path = agents[id].path_planner->findPath(constraint_table);
+        if (!(!agents[id].path.empty() && agents[id].path.back().location == agents[id].path_planner->goal_location)){
+            if (agents[id].path.empty()) {
+                std::cout << "agent empty path" << id << std::endl;
+            } 
+            std::cout << "agent empty path" << id << std::endl;
+        } 
         assert(!agents[id].path.empty() && agents[id].path.back().location == agents[id].path_planner->goal_location);
         if (agents[id].path_planner->num_collisions > 0)
             updateCollidingPairs(colliding_pairs, agents[id].id, agents[id].path);
