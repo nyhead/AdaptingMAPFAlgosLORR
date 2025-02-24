@@ -27,7 +27,7 @@ public:
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	// void CBSplan(int limit, std::vector<Action> & actions);
 	void LNS2Plan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
-	void LACAMplan(int limit);
+	void LACAMplan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
 	void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
 	// void fillInstance()
 	Action determineAction(std::pair<int,int> curr, std::pair<int,int> next, int curr_orientation);
@@ -39,7 +39,8 @@ public:
 	bool validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id);
 	bool check = false;
 
-	int CBS_TIMESTEP = 0;
+	int planning_time_sum = 0;
+	int planning_runs = 0;
 	// CBS cbs;
 	int instance_num_agents = 0;
 	// std::shared_ptr<ADG_namespace::ADG> adg = nullptr;
