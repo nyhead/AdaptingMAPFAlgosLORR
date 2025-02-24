@@ -209,10 +209,12 @@ namespace ADG_namespace {
 
             return commit_cut;
         }
+
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
-        const int lookahead = 20;
+        int lookahead = 3;
+
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
         std::unordered_set<std::shared_ptr<Node>> visited;
