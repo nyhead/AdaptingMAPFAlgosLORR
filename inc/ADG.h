@@ -213,7 +213,7 @@ namespace ADG_namespace {
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
-        int lookahead = 3;
+        int lookahead = 5;
 
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
