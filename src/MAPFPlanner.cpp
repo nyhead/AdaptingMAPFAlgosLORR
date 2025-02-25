@@ -32,9 +32,10 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 
 
  	if (adg_queue.empty()) {
+		std::cerr << "ADG QUEUE EMPTY" << std::endl;
         // Solve with ECBS and create a new ADG
-        MAPFPlanner::ECBSplan(limit, nullptr);
-		// MAPFPlanner::LACAMplan(limit);
+        // MAPFPlanner::ECBSplan(limit, nullptr);
+		MAPFPlanner::LACAMplan(limit);
 		// MAPFPlanner::LNS2Plan(limit);
 
     } else {
@@ -264,7 +265,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
     int seed = !adg_queue.empty() ? (*adg_queue.front()).lookahead : 0;                                 // random seed (0 by default)
 
     // Solver selection and options.
-    string solverType = "A-EECS";                    // choose among "LNS", "A-BCBS", "A-EECBS"
+    string solverType = "LNS";                    // choose among "LNS", "A-BCBS", "A-EECBS"
     bool sipp = true;                             // use SIPP as the single-agent solver
 
     // Parameters for LNS.
@@ -397,9 +398,9 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 			if (commit_cut) std::cout << "creating adg in commit_cut" << std::endl;
 			auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
 			std::lock_guard<std::mutex> lock(queue_mutex);
-			planning_time_sum += static_cast<int>(lns.runtime * 100);
-			planning_runs++;
-			new_adg->lookahead = planning_time_sum / planning_runs;
+			// planning_time_sum += static_cast<int>(lns.runtime * 100);
+			// planning_runs++;
+			// new_adg->lookahead = planning_time_sum / planning_runs;
 			adg_queue.push(new_adg);
 			new_adg->print();
 
@@ -481,24 +482,24 @@ void MAPFPlanner::LACAMplan(int limit,std::shared_ptr<std::vector<std::shared_pt
 
 	// solver parameters defaults
 	const bool flg_no_all = false;
-	const bool flg_no_star = false;
-	const std::string random_insert_prob1_str = "0.1";
+	const bool flg_no_star = true;
+	const std::string random_insert_prob1_str = "0.001";
 	const std::string random_insert_prob2_str = "0.01";
 	const bool random_insert_init_node = false;
 	const bool flg_no_swap = false;
 	const bool flg_no_multi_thread = false;
 	const std::string pibt_num_str = "10";
-	const bool flg_no_scatter = false;
+	const bool flg_no_scatter = true;
 	const std::string scatter_margin_str = "10";
-	const bool flg_no_refiner = false;
+	const bool flg_no_refiner = true;
 	const std::string refiner_num_str = "4";
-	const std::string recursive_rate_str = "0.5";
-	const std::string recursive_time_limit_str = "2000";
+	const std::string recursive_rate_str = "0.2";
+	const std::string recursive_time_limit_str = "1";
 	const std::string checkpoints_duration_str = "5";
 
 	// Convert string parameters to numeric types
 	const auto verbose = std::stoi(verbose_str);
-	const auto time_limit_sec = std::stoi(time_limit_sec_str);
+	const auto time_limit_sec = limit;
 	const int seed = !adg_queue.empty() ? (*adg_queue.front()).lookahead : 0;
 	const auto N = env->num_of_agents;
 
@@ -642,23 +643,37 @@ void MAPFPlanner::LACAMplan(int limit,std::shared_ptr<std::vector<std::shared_pt
 	print_stats(verbose, &deadline, *ins, solution, comp_time_ms);
 	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed, log_short);
 	paths = std::vector< std::list<std::pair<int,int>>>(N);
+	int smallest_path_length = INT_MAX;
 	for (const auto& s : solution) {
 		for (int i = 0; i < s.size(); i++) {
 			auto t = s[i];
+			if (t->index == solution.back()[i]->index) {
+				// std::cout << "index" << t->index << std::endl;
+				if (paths[i].back() == std::make_pair(t->x, t->y)) continue;
+			}
+			 
 			paths[i].emplace_back(
 				t->x, t->y
 			);
+			// std::cout<< "i: " << i << "(" << t->x << ',' << t->y << ") ";
 		}
+		std::cout << std::endl;
+		if (smallest_path_length > s.size()) smallest_path_length =  s.size();
 	}
 	// std::lock_guard<std::mutex> lock(queue_mutex);
 	if (check) {
+		
 		auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
-		planning_time_sum += static_cast<int>((comp_time_ms/60) * 100);
-		planning_runs++;
-		new_adg->lookahead = planning_time_sum / planning_runs;
+		// planning_time_sum += static_cast<int>((comp_time_ms/60));
+		// planning_time_sum*=2;
+		// planning_runs++;
+		// new_adg->lookahead = smallest_path_length;
+		// planning_time_sum = new_adg->lookahead;
+		std::cout << "lookahead " << new_adg->lookahead << std::endl; 
+
+		new_adg->print();
 		adg_queue.push(new_adg);
 	}
-	// new_adg->print();
 }
 
 void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namespace::ADG> adg)
@@ -732,7 +747,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 				commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
 				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(cut);
 
-				planner_thread = std::make_unique<std::thread>(&MAPFPlanner::ECBSplan, this, 60, commit_cut_ptr);
+				planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LACAMplan, this, 60, commit_cut_ptr);
 			}
         }
 
