@@ -19,7 +19,11 @@ namespace ADG_namespace {
         std::vector<std::shared_ptr<Node>> incoming_edges;
         std::vector<std::shared_ptr<Node>> edges; // Pointers to next nodes in the dependency graph
     };
-
+    struct PairHash {
+        std::size_t operator()(const std::pair<int, int>& p) const {
+            return std::hash<int>()(p.first) ^ (std::hash<int>()(p.second) << 1);
+        }
+    };
     class ADG {
     public:
         ADG(const std::vector<std::list<std::pair<int, int>>>& paths) {
@@ -67,39 +71,57 @@ namespace ADG_namespace {
                     v->timestep =  v_prev->timestep + 1;
                     v->incoming_edges.push_back(v_prev);
                 }
-                // v = std::make_shared<Node>();
-                // v->id = i;
-                // v->start = goals[i];
-                // v->status = node_status::STAGED;
-                // v->timestep =  v_prev->timestep + 1;
-                // if (v_prev) {
-                //     v_prev->edges.push_back(v); // Add Type 1 dependency
-                // }
-                // v->incoming_edges.push_back(v_prev);
-                // plans[i].push_back(v);
             }
-            
+
+            // Map goal coordinates to a vector of nodes that have that goal.
+            std::unordered_map<std::pair<int, int>, std::vector<std::shared_ptr<Node>>, PairHash> goalMap;
+            for (size_t j = 0; j < N; ++j) {
+                for (auto& node : plans[j]) {
+                    goalMap[node->goal].push_back(node);
+                }
+            }
+            for (auto& entry : goalMap) {
+                std::sort(entry.second.begin(), entry.second.end(),
+                    [](const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
+                        return a->timestep < b->timestep;
+                    });
+            }
 
             // Step 2: Add Type 2 dependencies
             for (size_t i = 0; i < N; ++i) {
-                for (size_t k = 0; k < plans[i].size(); ++k) {
-                    for (size_t j = 0; j < N; ++j) {
-                        if (i != j) {
-                            for (size_t l = 0; l < plans[j].size(); ++l) {
-                                int o_k = k, o_l = l; //offsets 
-                                // o_k += adjoin ? past_locs[i] + 1 : 0;
-                                // o_l += adjoin ? past_locs[j] + 1 : 0;
-                                if (plans[i][o_k]->start == plans[j][o_l]->goal &&
-                                    plans[i][o_k]->timestep <= plans[j][o_l]->timestep) {
-                                        // plans[i][o_k]->edges.push_back(plans[j][o_l]);
-                                        plans[j][o_l]->incoming_edges.push_back(plans[i][o_k]);
-                                    break;
-                                }
+                for (auto& node_i : plans[i]) {
+                    // Look up nodes with a matching goal to node_i's start coordinate
+                    auto it = goalMap.find(node_i->start);
+                    if (it != goalMap.end()) {
+                        for (auto& node_j : it->second) {
+                            // Only add dependency if time condition is met and nodes belong to different agents.
+                            if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
+                                node_j->incoming_edges.push_back(node_i);
+                                // Break if you only need one dependency per node (as in your original code).
+                                break;
                             }
                         }
                     }
                 }
-            }            
+            }
+
+            // for (size_t i = 0; i < N; ++i) {
+            //     for (size_t k = 0; k < plans[i].size(); ++k) {
+            //         for (size_t j = 0; j < N; ++j) {
+            //             if (i != j) {
+            //                 for (size_t l = 0; l < plans[j].size(); ++l) {
+
+            //                     if (plans[i][k]->start == plans[j][l]->goal &&
+            //                         plans[i][k]->timestep <= plans[j][l]->timestep) {
+            //                             plans[i][k]->edges.push_back(plans[j][l]);
+            //                             plans[j][l]->incoming_edges.push_back(plans[i][k]);
+            //                         break;
+            //                     }
+            //                 }
+            //             }
+            //         }
+            //     }
+            // }  
         }
 
         void print() {
@@ -120,8 +142,8 @@ namespace ADG_namespace {
                     << ", (" << edge->start.first << "," << edge->start.second << "), (" << edge->goal.first << "," << edge->goal.second << ")) ";
 
                     }
-                    std::cout << ", (" << n->id << ' ' << n->timestep 
-                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")), ";
+                    std::cout << "| (" << n->id << ' ' << n->timestep 
+                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << "))| ";
 
                     std::cout  << "edges: ";
                     for (const auto& edge: n->edges) {
