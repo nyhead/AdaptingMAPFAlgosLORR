@@ -647,17 +647,23 @@ void MAPFPlanner::LACAMplan(int limit,std::shared_ptr<std::vector<std::shared_pt
 	for (const auto& s : solution) {
 		for (int i = 0; i < s.size(); i++) {
 			auto t = s[i];
-			if (t->index == solution.back()[i]->index) {
-				// std::cout << "index" << t->index << std::endl;
-				if (paths[i].back() == std::make_pair(t->x, t->y)) continue;
-			}
+			// if (t->index == ins->goals[i]->index) {
+			// 	// std::cout << "index" << t->index << std::endl;
+			// 	if (paths[i].back() == std::make_pair(t->x, t->y)) {
+			// 		for (auto& p : paths[i]) {
+			// 		std::cout<< "i: " << i << "(" << p.first << ',' << p.second << ") ";
+			// 		}
+			// 		std::cout<<std::endl;
+			// 		continue;
+			// 	}
+			// }
 			 
 			paths[i].emplace_back(
 				t->x, t->y
 			);
 			// std::cout<< "i: " << i << "(" << t->x << ',' << t->y << ") ";
 		}
-		std::cout << std::endl;
+		// std::cout << std::endl;
 		if (smallest_path_length > s.size()) smallest_path_length =  s.size();
 	}
 	// std::lock_guard<std::mutex> lock(queue_mutex);
@@ -737,18 +743,18 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
             adg->past_locs[i]++;
-			if ((*adg)[i].size() - adg->past_locs[i] == adg->lookahead && !commit_cut_ptr) {
-				// if (!commit_cut_ptr) {
-				std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
-				// std::vector<std::shared_ptr<ADG_namespace::Node>> cut;
-				// for (int i=0;i<env->num_of_agents; i++) {
-				// 	cut.push_back((*adg)[i].back());
-				// }
-				commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
-				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(cut);
+			// if ((*adg)[i].size() - adg->past_locs[i] == adg->lookahead && !commit_cut_ptr) {
+			// 	// if (!commit_cut_ptr) {
+			// 	std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
+			// 	// std::vector<std::shared_ptr<ADG_namespace::Node>> cut;
+			// 	// for (int i=0;i<env->num_of_agents; i++) {
+			// 	// 	cut.push_back((*adg)[i].back());
+			// 	// }
+			// 	commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
+			// 	// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(cut);
 
-				planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LACAMplan, this, 60, commit_cut_ptr);
-			}
+			// 	planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LACAMplan, this, 60, commit_cut_ptr);
+			// }
         }
 
 
