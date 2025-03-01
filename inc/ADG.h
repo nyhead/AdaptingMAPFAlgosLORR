@@ -90,15 +90,18 @@ namespace ADG_namespace {
             // Step 2: Add Type 2 dependencies
             for (size_t i = 0; i < N; ++i) {
                 for (auto& node_i : plans[i]) {
-                    // Look up nodes with a matching goal to node_i's start coordinate
+                 
                     auto it = goalMap.find(node_i->start);
                     if (it != goalMap.end()) {
                         for (auto& node_j : it->second) {
-                            // Only add dependency if time condition is met and nodes belong to different agents.
+                           
                             if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
                                 node_j->incoming_edges.push_back(node_i);
-                                // Break if you only need one dependency per node (as in your original code).
                                 break;
+                                if (!createsCycle(node_j, node_i)) { // look into circular ddependencies
+                                }
+                                // node_j->incoming_edges.push_back(node_i);
+                               
                             }
                         }
                     }

@@ -6,6 +6,7 @@
 #include "const.h"
 #include <unordered_map>
 #include <boost/log/trivial.hpp>
+
 void MAPFPlanner::initialize(int preprocess_time_limit)
 {
     ///////////////////////////////////////////////////////////////////////////
@@ -15,7 +16,8 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
     // use the remaining entry time limit (after task scheduling) for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = preprocess_time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
     // DefaultPlanner::initialize(limit, env);
-    return;
+	readParameters("parameters.txt");
+	return;
 }
 
 
@@ -35,8 +37,9 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		std::cerr << "ADG QUEUE EMPTY" << std::endl;
         // Solve with ECBS and create a new ADG
         // MAPFPlanner::ECBSplan(limit, nullptr);
-		MAPFPlanner::LACAMplan(limit);
+		// MAPFPlanner::LACAMplan(limit);
 		// MAPFPlanner::LNS2Plan(limit);
+		planner(limit, nullptr);
 
     } else {
         std::shared_ptr<ADG_namespace::ADG> adg = adg_queue.front();
@@ -402,7 +405,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::shared_ptr<std::vector<std::shared_pt
 			// planning_runs++;
 			// new_adg->lookahead = planning_time_sum / planning_runs;
 			adg_queue.push(new_adg);
-			new_adg->print();
+			// new_adg->print();
 
 
 			check = true;
@@ -489,9 +492,9 @@ void MAPFPlanner::LACAMplan(int limit,std::shared_ptr<std::vector<std::shared_pt
 	const bool flg_no_swap = false;
 	const bool flg_no_multi_thread = false;
 	const std::string pibt_num_str = "10";
-	const bool flg_no_scatter = true;
+	const bool flg_no_scatter = false;
 	const std::string scatter_margin_str = "10";
-	const bool flg_no_refiner = true;
+	const bool flg_no_refiner = false;
 	const std::string refiner_num_str = "4";
 	const std::string recursive_rate_str = "0.2";
 	const std::string recursive_time_limit_str = "1";
@@ -677,7 +680,7 @@ void MAPFPlanner::LACAMplan(int limit,std::shared_ptr<std::vector<std::shared_pt
 		// planning_time_sum = new_adg->lookahead;
 		std::cout << "lookahead " << new_adg->lookahead << std::endl; 
 
-		new_adg->print();
+		// new_adg->print();
 		adg_queue.push(new_adg);
 	}
 }
@@ -743,18 +746,20 @@ void MAPFPlanner::getActions(vector<Action>& actions, std::shared_ptr<ADG_namesp
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
             adg->past_locs[i]++;
-			// if ((*adg)[i].size() - adg->past_locs[i] == adg->lookahead && !commit_cut_ptr) {
-			// 	// if (!commit_cut_ptr) {
-			// 	std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
-			// 	// std::vector<std::shared_ptr<ADG_namespace::Node>> cut;
-			// 	// for (int i=0;i<env->num_of_agents; i++) {
-			// 	// 	cut.push_back((*adg)[i].back());
-			// 	// }
-			// 	commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
-			// 	// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(cut);
+			if (cmm_ct_active && (*adg)[i].size() - adg->past_locs[i] == adg->lookahead && !commit_cut_ptr) {
+				// if (!commit_cut_ptr) {
+				std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
+				// std::vector<std::shared_ptr<ADG_namespace::Node>> cut;
+				// for (int i=0;i<env->num_of_agents; i++) {
+				// 	cut.push_back((*adg)[i].back());
+				// }
+				commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(adg->computeCommitCut());
+				// commit_cut_ptr = std::make_shared<std::vector<std::shared_ptr<ADG_namespace::Node>>>(cut);
 
-			// 	planner_thread = std::make_unique<std::thread>(&MAPFPlanner::LACAMplan, this, 60, commit_cut_ptr);
-			// }
+				planner_thread = std::make_unique<std::thread>([this]() {
+					planner(60, commit_cut_ptr); 
+				});
+			}
         }
 
 
@@ -853,4 +858,67 @@ Action MAPFPlanner::determineAction(std::pair<int,int> curr, std::pair<int,int> 
 
 
 	return action;
+}
+
+void MAPFPlanner::readParameters(std::string file) {
+    planner = nullptr;
+    cmm_ct_active = false;
+    
+    std::ifstream p_file(file);
+    if (!p_file.is_open()) {
+        std::cerr << "ERROR: Could not open " << file << std::endl;
+        return;
+    }
+    
+    std::string line;
+    boost::char_separator<char> sep(":");
+    std::string planner_str = "";
+    int cmm_ct = 0;
+    
+    while (std::getline(p_file, line)) {
+        std::cout << "Reading line: " << line << std::endl;
+        boost::tokenizer<boost::char_separator<char>> tok(line, sep);
+        auto tok_iter = tok.begin();
+        if (tok_iter != tok.end()) {
+            std::string key = *tok_iter;
+            // Trim whitespace
+            key.erase(0, key.find_first_not_of(" \t"));
+            key.erase(key.find_last_not_of(" \t") + 1);
+            
+            if (key == "Planner" && ++tok_iter != tok.end()) {
+                planner_str = *tok_iter;
+                planner_str.erase(0, planner_str.find_first_not_of(" \t"));
+                planner_str.erase(planner_str.find_last_not_of(" \t") + 1);
+                std::cout << "Found planner: " << planner_str << std::endl;
+            } else if (key == "Commit cut" && ++tok_iter != tok.end()) {
+                std::string value = *tok_iter;
+                value.erase(0, value.find_first_not_of(" \t"));
+                value.erase(value.find_last_not_of(" \t") + 1);
+                cmm_ct = std::stoi(value);
+                std::cout << "Found commit cut: " << cmm_ct << std::endl;
+            }
+        }
+    }
+    p_file.close();
+    
+    std::transform(planner_str.begin(), planner_str.end(), planner_str.begin(),
+                  [](unsigned char c){ return std::tolower(c); });
+    std::cout << "Using planner: " << planner_str << std::endl;
+    
+    if (planner_str == "lns2") {
+        planner = [this](int limit, auto commit_cut) {
+            LNS2Plan(limit, commit_cut);
+        };
+    } else if (planner_str == "lacam3") {
+        planner = [this](int limit, auto commit_cut) {
+            LACAMplan(limit, commit_cut);
+        };
+    } else {
+        std::cerr << "ERROR: Unknown planner type '" << planner_str << "'" << std::endl;
+        planner = [this](int limit, auto commit_cut) {
+            LNS2Plan(limit, commit_cut);
+        };
+    }
+    
+    cmm_ct_active = static_cast<bool>(cmm_ct);
 }
