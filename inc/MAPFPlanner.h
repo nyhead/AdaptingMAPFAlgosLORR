@@ -12,11 +12,16 @@
 #include <mutex>
 #include <queue>
 #include <thread>
+#include <functional>
+#include <boost/tokenizer.hpp>
+#include <string>
 class MAPFPlanner
 {
 public:
     SharedEnvironment* env;
-	MAPFPlanner(SharedEnvironment* env): env(env){};
+	MAPFPlanner(SharedEnvironment* env): env(env){
+
+	};
     MAPFPlanner(){env = new SharedEnvironment();};
 	virtual ~MAPFPlanner() {delete env;};
 	void getActions(vector<Action> & actions, int num_agents);
@@ -25,10 +30,11 @@ public:
 
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
+	void readParameters(std::string file = "parameters.txt");
 	// void CBSplan(int limit, std::vector<Action> & actions);
-	void LNS2Plan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
-	void LACAMplan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
-	void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut = nullptr);
+	void LNS2Plan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
+	void LACAMplan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
+	void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
 	// void fillInstance()
 	Action determineAction(std::pair<int,int> curr, std::pair<int,int> next, int curr_orientation);
 	int determineOrientation(int y, int x);
@@ -53,4 +59,6 @@ public:
 	std::unique_ptr<std::thread> planner_thread;
 	std::queue<std::shared_ptr<ADG_namespace::ADG>> adg_queue;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
+	std::function<void(int, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>>)> planner;
+	bool cmm_ct_active = false;
 };
