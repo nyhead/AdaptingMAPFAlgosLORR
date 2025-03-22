@@ -200,9 +200,9 @@ namespace ADG_namespace {
             return desired;
         }
 
-        std::vector<std::shared_ptr<Node>> computeCommitCut() {
+        void computeCommitCut() {
             auto desired = computeDesiredSet();
-            std::vector<std::shared_ptr<Node>> commit_cut; 
+            // std::vector<std::shared_ptr<Node>> commit_cut; 
             std::unordered_set<std::shared_ptr<Node>> reachable;
             
 
@@ -231,14 +231,14 @@ namespace ADG_namespace {
                 commit_cut.push_back(latest);
                 
             }
-
-            return commit_cut;
         }
+
 
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
-        int lookahead = 5;
+        int lookahead = 3;
+        std::vector<std::shared_ptr<Node>> commit_cut;
 
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
