@@ -1,2 +1,2 @@
 Planner: lns2
-Commit cut: 0
+Commit cut: 1
