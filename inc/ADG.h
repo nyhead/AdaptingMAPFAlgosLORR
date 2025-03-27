@@ -16,6 +16,7 @@ namespace ADG_namespace {
 
         std::pair<int, int> start;
         std::pair<int, int> goal;
+        Action action;
         std::vector<std::shared_ptr<Node>> incoming_edges;
         std::vector<std::shared_ptr<Node>> edges; // Pointers to next nodes in the dependency graph
     };
@@ -26,6 +27,10 @@ namespace ADG_namespace {
     };
     class ADG {
     public:
+        ADG(int N) {
+            past_locs = std::vector<int>(N, 0);
+            plans.resize(N);
+        }
         ADG(const std::vector<std::list<std::pair<int, int>>>& paths) {
             adJoin(paths);
         }
@@ -237,7 +242,7 @@ namespace ADG_namespace {
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
-        int lookahead = 3;
+        int lookahead = 1;
         std::vector<std::shared_ptr<Node>> commit_cut;
 
     private:
