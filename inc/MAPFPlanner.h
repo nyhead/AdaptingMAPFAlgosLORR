@@ -30,8 +30,7 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	void readParameters(std::string file = "parameters.txt");
-	// void CBSplan(int limit, std::vector<Action> & actions);
-	void LNS2Plan(int limit);
+	void LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>>& paths);
 	void findStartGoalLocations(std::vector<int>& start_locations, std::vector<int>& goal_locations);
 	// void LACAMplan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
 	// void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
@@ -43,9 +42,10 @@ public:
 	}
 	void getActions(vector<Action> & actions);
 	bool validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id);
-	bool check = false;
 	int get_x (int k) { return k % env->cols; };
 	int get_y (int k) { return k / env->cols; };
+	bool checkAllAgentsSameAdg();
+	bool check = false;
 	int planning_time_sum = 0;
 	int planning_runs = 0;
 	// CBS cbs;
@@ -59,9 +59,10 @@ public:
 	std::unordered_map<int,int> vertex_occupied;
 	std::mutex queue_mutex;
 	std::unique_ptr<std::thread> planner_thread;
-	std::deque<std::shared_ptr<ADG_namespace::ADG>> adg_queue;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
 	std::function<void(int)> planner;
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
+
+	std::queue<std::shared_ptr<ADG_namespace::ADG>> plan_q;
 };

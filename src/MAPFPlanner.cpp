@@ -32,26 +32,54 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		// MAPFPlanner::LNS2Plan(limit);
 	// }
 
+	if (planner_thread && planner_thread->joinable()) {
+		planner_thread->join();
+		planner_thread.reset();
 
+	}
  	if (adg_queue.empty()) {
 		std::cerr << "ADG QUEUE EMPTY" << std::endl;
         // Solve with ECBS and create a new ADG
         // MAPFPlanner::ECBSplan(limit, nullptr);
 		// MAPFPlanner::LACAMplan(limit);
 		// MAPFPlanner::LNS2Plan(limit);
-		planner(limit);
+		std::vector< std::list<std::pair<int,int>>> paths;
+		planner(limit, paths);
+		auto adg = std::make_shared<ADG_namespace::ADG>(paths);
+		adg->print();
+		ADG_namespace::ADG new_plan(env->num_of_agents);
+		// int adg_idx = agent_adg_index[0];
+		// auto adg = adg_queue[adg_idx];
+		std::pair<int, int> smallest; // first - agent id, second - cutoff
+		while (!adg->is_finished) {
+			getActions(actions);
+			for (int i = 0; i < env->num_of_agents; i++) {
+				ADG_namespace::Node adg_node;
+				adg_node.start = (*adg)[i][adg->past_locs[i]]->start;
+				newNode node = std::make_pair(adg_node, actions[i]);
+				new_plan[i].push_back(node);
+			};
+		}
+		// agent_adg_index.clear();
+		// adg_queue.pop_back();
 
     } else {
-		if (planner_thread && planner_thread->joinable()) {
-			planner_thread->join();
-			planner_thread.reset();
 
-		}
-		getActions(actions);
+		// getActions(actions);
     }
     return;
 }
 
+bool MAPFPlanner::checkAllAgentsSameAdg() {
+	int last_k = agent_adg_index[0];
+	for (int i = 0; i < env->num_of_agents; i++) {
+		int k = agent_adg_index[i];
+		
+		if (last_k != k) return false;
+		last_k = k;
+	}
+	return true;
+}
 
 std::optional<int> getSecondLocation(const SharedEnvironment* env, int agent_id) {
     int task_id = env->curr_task_schedule[agent_id];
@@ -225,9 +253,7 @@ void MAPFPlanner::LNS2Plan(int limit)
 					paths[agent.id].emplace_back(instance.getRowCoordinate(state.location),instance.getColCoordinate(state.location));
 			}
 
-			auto new_adg = std::make_shared<ADG_namespace::ADG>(paths);
-			new_adg->print();
-			adg_queue.push_back(new_adg);
+
 
 			check = true;
             lns.validateSolution();
@@ -305,22 +331,22 @@ void MAPFPlanner::getActions(vector<Action>& actions)
     for (int i = 0; i < env->num_of_agents; i++)
     {
 		int adg_idx = agent_adg_index[i];
-		auto adg = adg_queue[adg_idx];
+		auto& adg = adg_queue[adg_idx];
 		int stop_id = (*adg)[i].size();
 		if (!adg->commit_cut.empty() && adg->commit_cut.at(i)) {
 			stop_id = adg->commit_cut.at(i)->timestep+1;
 		}
 		
 		if (adg->past_locs[i] >= stop_id) {
-			if (adg_idx + 1 < adg_queue.size()) {
-				agent_adg_index[i]++;
-				adg = adg_queue[adg_idx + 1];
-			} else {
-				continue;
-			}
-			// actions[i] = Action::W;
-			// num_finished++;
-            // continue;
+			// if (adg_idx + 1 < adg_queue.size()) {
+			// 	agent_adg_index[i]++;
+			// 	adg = adg_queue[adg_idx + 1];
+			// } else {
+			// 	continue;
+			// }
+			actions[i] = Action::W;
+			num_finished++;
+            continue;
         }
 		std::cout << "ADG index: " << adg_idx << std::endl;
 		std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
@@ -361,7 +387,7 @@ void MAPFPlanner::getActions(vector<Action>& actions)
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
             adg->past_locs[i]++;
-			if (cmm_ct_active && (*adg)[i].size() - adg->past_locs[i] == adg->lookahead && adg->commit_cut.empty()) {
+			if (cmm_ct_active && (*adg)[i].size() - adg->past_locs[i] == adg->lookahead && adg->commit_cut.empty() && checkAllAgentsSameAdg()) {
 
 				std::cout << "Happened at " << node->id << " start: " << node->start.first << "," << node->start.second << std::endl;
 				adg->computeCommitCut();
@@ -376,11 +402,12 @@ void MAPFPlanner::getActions(vector<Action>& actions)
 
         actions[i] = action;
     }
-
-	// if (num_finished == env->num_of_agents) {
-	// 	adg->is_finished = true;
-	// 	// adg_queue.pop();
-	// }
+	int adg_idx = agent_adg_index[0];
+	auto& adg = adg_queue[adg_idx];
+	if (num_finished == env->num_of_agents) {
+		adg->is_finished = true;
+		// adg_queue.pop();
+	}
 }
 bool MAPFPlanner::validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id) {
 	const auto& t = env->curr_states[agent_id]; 
