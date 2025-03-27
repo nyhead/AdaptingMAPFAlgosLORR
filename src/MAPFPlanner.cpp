@@ -45,21 +45,23 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		// MAPFPlanner::LNS2Plan(limit);
 		std::vector< std::list<std::pair<int,int>>> paths;
 		planner(limit, paths);
-		auto adg = std::make_shared<ADG_namespace::ADG>(paths);
-		adg->print();
-		ADG_namespace::ADG new_plan(env->num_of_agents);
-		// int adg_idx = agent_adg_index[0];
-		// auto adg = adg_queue[adg_idx];
-		std::pair<int, int> smallest; // first - agent id, second - cutoff
-		while (!adg->is_finished) {
+		ADG_namespace::ADG adg(paths);
+		adg.print();
+		auto new_plan = std::make_shared<ADG_namespace::TransformedPlans>(env->num_of_agents);
+		
+		int cutoff;
+		while (!adg.is_finished) {
 			getActions(actions);
 			for (int i = 0; i < env->num_of_agents; i++) {
-				ADG_namespace::Node adg_node;
-				adg_node.start = (*adg)[i][adg->past_locs[i]]->start;
-				newNode node = std::make_pair(adg_node, actions[i]);
-				new_plan[i].push_back(node);
+				ADG_namespace::Node node;
+				node.start = adg[i][adg.past_locs[i]]->start;
+				node.action = actions[i];
+				new_plan->plans[i].push_back(node);
+				if (cutoff > new_plan->plans[i].size()) cutoff = new_plan->plans[i].size();
 			};
 		}
+
+		new_plan->cutoff = cutoff;
 		// agent_adg_index.clear();
 		// adg_queue.pop_back();
 

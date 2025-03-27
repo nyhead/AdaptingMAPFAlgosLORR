@@ -64,5 +64,5 @@ public:
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
 
-	std::queue<std::shared_ptr<ADG_namespace::ADG>> plan_q;
+	std::queue<std::shared_ptr<ADG_namespace::TransformedPlans>> plan_q;
 };
