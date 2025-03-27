@@ -244,7 +244,7 @@ namespace ADG_namespace {
         std::vector<std::pair<int,int>> goals;
         int lookahead = 1;
         std::vector<std::shared_ptr<Node>> commit_cut;
-
+        
     private:
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
         std::unordered_set<std::shared_ptr<Node>> visited;
@@ -272,5 +272,20 @@ namespace ADG_namespace {
 
             return false;
         }
+    };
+
+    class TransformedPlans {
+        public: 
+            int cutoff;
+            std::vector<std::vector<Node>> plans;
+            TransformedPlans(int N) {plans.resize(N);}
+            void fillActionsColumnAt(int c_idx, std::vector<Action>& actions) {
+                assert (plans.size() > 0);
+                assert (c_idx < plans[0].size());
+
+                for (int i = 0; i < plans.size(); i ++) {
+                    actions[i] = plans[i][c_idx].action;
+                }
+            }
     };
 }
