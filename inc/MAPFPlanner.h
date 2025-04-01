@@ -30,7 +30,7 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	void readParameters(std::string file = "parameters.txt");
-	void LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>>& paths);
+	void LNS2Plan(int limit, std::vector<std::list<std::pair<int,int>>>& paths);
 	void findStartGoalLocations(std::vector<int>& start_locations, std::vector<int>& goal_locations);
 	// void LACAMplan(int limit,  std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
 	// void ECBSplan(int limit, std::shared_ptr<std::vector<std::shared_ptr<ADG_namespace::Node>>> commit_cut);
@@ -40,11 +40,13 @@ public:
 	std::pair<int, int> lineariseCoords(int coord) const {
 		return {coord / env->cols, coord % env->cols};
 	}
-	void getActions(vector<Action> & actions);
+	void getActions(vector<Action>& actions, ADG_namespace::ADG& adg);
 	bool validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id);
 	int get_x (int k) { return k % env->cols; };
 	int get_y (int k) { return k / env->cols; };
 	bool checkAllAgentsSameAdg();
+
+	void addPlan();
 	bool check = false;
 	int planning_time_sum = 0;
 	int planning_runs = 0;
@@ -60,9 +62,9 @@ public:
 	std::mutex queue_mutex;
 	std::unique_ptr<std::thread> planner_thread;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
-	std::function<void(int)> planner;
+	std::function<void(int, std::vector< std::list<std::pair<int,int>>>&)> planner;
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
 
-	std::queue<std::shared_ptr<ADG_namespace::TransformedPlans>> plan_q;
+	std::deque<std::shared_ptr<ADG_namespace::TransformedPaths>> plan_deque;
 };

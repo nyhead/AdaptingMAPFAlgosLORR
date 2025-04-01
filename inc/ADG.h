@@ -274,17 +274,19 @@ namespace ADG_namespace {
         }
     };
 
-    class TransformedPlans {
+    class TransformedPaths {
         public: 
             int cutoff;
-            std::vector<std::vector<Node>> plans;
-            TransformedPlans(int N) {plans.resize(N);}
+            bool is_finished = false;
+            int idx = 0;
+            std::vector<std::vector<Node>> paths;
+            TransformedPaths(int N) {paths.resize(N);}
             void fillActionsColumnAt(int c_idx, std::vector<Action>& actions) {
-                assert (plans.size() > 0);
-                assert (c_idx < plans[0].size());
+                assert (paths.size() > 0);
+                assert (c_idx < paths[0].size());
 
-                for (int i = 0; i < plans.size(); i ++) {
-                    actions[i] = plans[i][c_idx].action;
+                for (int i = 0; i < paths.size(); i ++) {
+                    actions[i] = paths[i][c_idx].action;
                 }
             }
     };
