@@ -46,7 +46,7 @@ public:
 	int get_y (int k) { return k / env->cols; };
 	bool checkAllAgentsSameAdg();
 
-	void addPlan();
+	void addPlan(int limit);
 	bool check = false;
 	int planning_time_sum = 0;
 	int planning_runs = 0;
