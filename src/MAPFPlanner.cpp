@@ -35,7 +35,7 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 	}
     if (plan_deque.empty()) {
         // Create a new plan
-        planner_thread = std::make_unique<std::thread>(&MAPFPlanner::addPlan, this);
+        planner_thread = std::make_unique<std::thread>(&MAPFPlanner::addPlan, this, limit);
     } else {
         auto current_plan = plan_deque.front();
         if (current_plan->idx < current_plan->cutoff) {
@@ -50,14 +50,14 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
         // If we are close to finishing the current plan, 
         // spawn a new planning thread (if not already running)
         if (current_plan->cutoff - current_plan->idx <= 3 && !planner_thread) {
-            planner_thread = std::make_unique<std::thread>(&MAPFPlanner::addPlan, this);
+            planner_thread = std::make_unique<std::thread>(&MAPFPlanner::addPlan, this, limit);
         }
     }
     return;
 }
-void MAPFPlanner::addPlan() {
+void MAPFPlanner::addPlan(int limit) {
 	std::vector<std::list<std::pair<int,int>>> paths;
-	planner(1000, paths);
+	planner(limit, paths);
 	ADG_namespace::ADG adg(paths);
 	adg.print();
 	auto new_plan = std::make_shared<ADG_namespace::TransformedPaths>(env->num_of_agents);
@@ -71,7 +71,7 @@ void MAPFPlanner::addPlan() {
 			node.start = adg[i][adg.past_locs[i]]->start;
 			node.action = actions[i];
 			new_plan->paths[i].push_back(node);
-            cutoff = std::min(cutoff, (int)new_plan->paths[i].size());
+            if (cutoff > new_plan->paths[i].size() && new_plan->paths[i].size() > 3) cutoff = new_plan->paths[i].size();
 		}
 	}
 	
@@ -328,13 +328,13 @@ void MAPFPlanner::getActions(vector<Action>& actions, ADG_namespace::ADG& adg)
             continue;
         }
 
-		auto curr_loc = lineariseCoords(env->curr_states[i].location);
-		if (curr_loc != (adg)[i][adg.past_locs[i]]->start) {
-			std::cout << "Agent " << i << " real location doesn't match" << std::endl;
-			std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
-			std::cout << "Agent " << i << " adg location " << (adg)[i][adg.past_locs[i]]->start.first << "," << (adg)[i][adg.past_locs[i]]->start.second << std::endl;
-			return;
-		}
+		// auto curr_loc = lineariseCoords(env->curr_states[i].location);
+		// if (curr_loc != (adg)[i][adg.past_locs[i]]->start) {
+		// 	std::cout << "Agent " << i << " real location doesn't match" << std::endl;
+		// 	std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
+		// 	std::cout << "Agent " << i << " adg location " << (adg)[i][adg.past_locs[i]]->start.first << "," << (adg)[i][adg.past_locs[i]]->start.second << std::endl;
+		// 	return;
+		// }
 
         auto& plan = (adg)[i];
 		// std:: cout << "past locs" << adg->past_locs[i] << std::endl;
