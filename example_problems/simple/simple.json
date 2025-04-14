@@ -1,0 +1,8 @@
+{
+    "mapFile": "maps/5_5.map",
+    "agentFile": "agents/5_5.agents",
+    "teamSize": 5,
+    "taskFile": "tasks/5_5.tasks",
+    "numTasksReveal": 1.5,
+    "version": "2024 LoRR"
+}

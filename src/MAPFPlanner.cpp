@@ -24,63 +24,53 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
 // plan using simple A* that ignores the time dimension
 void MAPFPlanner::plan(int time_limit,vector<Action> & actions) 
 {
+
+
     // use the remaining time after task schedule for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
-
-
-	if (planner_thread && planner_thread->joinable()) {
-		planner_thread->join();
-		planner_thread.reset();
-
+	if (!adg) {
+		adg.reset();
+        vector<list<pair<int,int>>> paths(env->num_of_agents);
+        planner(time_limit, paths);
+        adg = std::make_unique<ADG_namespace::ADG>(paths);
 	}
-    if (plan_deque.empty()) {
-        // Create a new plan
-        planner_thread = std::make_unique<std::thread>(&MAPFPlanner::addPlan, this, limit);
-    } else {
-        auto current_plan = plan_deque.front();
-        if (current_plan->idx < current_plan->cutoff) {
-            current_plan->fillActionsColumnAt(current_plan->idx, actions);
-            current_plan->idx++; // advance one timestep
-        }
-        // If the plan has been fully executed, remove it from the deque
-        if (current_plan->idx >= current_plan->cutoff) {
-            std::lock_guard<std::mutex> lock(queue_mutex);
-            plan_deque.pop_front();
-        }
-        // If we are close to finishing the current plan, 
-        // spawn a new planning thread (if not already running)
-        if (current_plan->cutoff - current_plan->idx <= 3 && !planner_thread) {
-            planner_thread = std::make_unique<std::thread>(&MAPFPlanner::addPlan, this, limit);
+    if (adg) {
+        adg->print();
+    } 
+    getActions(actions);
+    bool replanNeeded = false;
+    for (int i = 0; i < env->num_of_agents; i++) {
+        int remaining = (*adg)[i].size() - adg->past_locs[i];
+        if (remaining == adg->lookahead) {
+            replanNeeded = true;
+            // std::cerr<<"replan needed at " << i << std::endl;
+            break;
         }
     }
+
+    if (replanNeeded) {
+
+        // adg->removeFinishedNodes();
+        adg->computeCommitCut();
+        vector<list<pair<int,int>>> newPaths(env->num_of_agents);
+
+        planner(time_limit, newPaths); 
+        adg->pruneAfterCommitCut();
+        adg->print();
+        adg->adJoin(newPaths, true);
+
+        adg->commit_cut.clear();
+
+        // std::cerr << "after commit cut construction orientation of the agent 6 at timestep" << env->curr_timestep << " is " << env->curr_states[6].orientation << std::endl;
+        // std::cerr << " after commit cut construction location of the agent 6 at timestep" << env->curr_timestep << " is " << get_y(env->curr_states[6].location) << "," << get_x(env->curr_states[6].location) << std::endl;
+    }    
+    // if (!replanNeeded && env->curr_timestep <= 73) {
+    //     std::cerr << "orientation of the agent 6 at timestep" << env->curr_timestep << " is " << env->curr_states[6].orientation << std::endl;
+    //     std::cerr << "location of the agent 6 at timestep" << env->curr_timestep << " is " << get_y(env->curr_states[6].location) << "," << get_x(env->curr_states[6].location) << std::endl;
+    // }
     return;
 }
-void MAPFPlanner::addPlan(int limit) {
-	std::vector<std::list<std::pair<int,int>>> paths;
-	planner(limit, paths);
-	ADG_namespace::ADG adg(paths);
-	adg.print();
-	auto new_plan = std::make_shared<ADG_namespace::TransformedPaths>(env->num_of_agents);
-	
-	int cutoff = std::numeric_limits<int>::max();;
-	while (!adg.is_finished) {
-        vector<Action> actions;
-		getActions(actions, adg);
-		for (int i = 0; i < env->num_of_agents; i++) {
-			ADG_namespace::Node node;
-			node.start = adg[i][adg.past_locs[i]]->start;
-			node.action = actions[i];
-			new_plan->paths[i].push_back(node);
-            if (cutoff > new_plan->paths[i].size() && new_plan->paths[i].size() > 3) cutoff = new_plan->paths[i].size();
-		}
-	}
-	
-	new_plan->cutoff = cutoff;
-    {
-        std::lock_guard<std::mutex> lock(queue_mutex);
-        plan_deque.push_back(new_plan);
-     }
-}
+
 bool MAPFPlanner::checkAllAgentsSameAdg() {
 	int last_k = agent_adg_index[0];
 	for (int i = 0; i < env->num_of_agents; i++) {
@@ -127,8 +117,8 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
         return nstart;
     };
 
-    if (plan_deque.empty()) {
-        for (int i = 0; i < env->num_of_agents; i++) {
+    if (!adg)
+{        for (int i = 0; i < env->num_of_agents; i++) {
             int start = env->curr_states.at(i).location;
             start_locations.push_back(start);
             if (env->goal_locations[i].empty() || goal_location_exists.count(env->goal_locations[i].front().first) > 0) {
@@ -139,13 +129,17 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
             }
             goal_locations.push_back(env->goal_locations[i].front().first);
             goal_location_exists[env->goal_locations[i].front().first] = 1;
-        }
-    } else {
-        auto plan = plan_deque.back();
+        }}
+
+    else {
+        auto& cmmt = adg->commit_cut;
+        // for (const auto& n : cmmt) {
+        //     std::cout<<"Commit cut for agent " << n->id << "\tt: " << n->timestep << "\ts: " << n->start.first << n->start.second << "\tg: "<< n->goal.first << n->goal.second << std::endl;
+        // }
         for (int i = 0; i < env->num_of_agents; i++) {
-            int index = (plan->cutoff > 0) ? plan->cutoff - 1 : 0;
-            int start_y = plan->paths[i][index].start.first;
-            int start_x = plan->paths[i][index].start.second;
+            
+            std::cout << "Last goal of agent " << i << "\t" << (*adg)[i].back()->goal.first << (*adg)[i].back()->goal.second << std::endl;
+            auto [start_y, start_x] = cmmt[i].lock() ? cmmt[i].lock()->goal :  (*adg)[i].back()->goal;
             int start = start_y * env->cols + start_x;
             start_locations.push_back(start);
             int goal = env->goal_locations[i].front().first;
@@ -161,8 +155,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
             }
             goal_locations.push_back(goal);
             goal_location_exists[goal] = 1;
-    }
-    std::cout << "reading commit cut finished" << std::endl;
+        }
     }
 }
 void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>>& paths)
@@ -222,14 +215,14 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
 
 	findStartGoalLocations(instance.start_locations, instance.goal_locations);
 
-	for (int i = 0; i < env->num_of_agents; i++) {
-		if (instance.start_locations[i] == instance.goal_locations[i]) {
-			std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
-			continue;
-		}
-		std::cout << "start agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
-		std::cout << "goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
-	}
+	// for (int i = 0; i < env->num_of_agents; i++) {
+	// 	if (instance.start_locations[i] == instance.goal_locations[i]) {
+	// 		std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
+	// 		continue;
+	// 	}
+	// 	std::cout << "start agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
+	// 	std::cout << "goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
+	// }
  
 
 
@@ -306,49 +299,38 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
     }
 }
 
-void MAPFPlanner::getActions(vector<Action>& actions, ADG_namespace::ADG& adg)
+void MAPFPlanner::getActions(vector<Action>& actions)
 {
     actions = vector<Action>(env->curr_states.size(), Action::NA);
 	int num_finished = 0;
 
     for (int i = 0; i < env->num_of_agents; i++)
     {
-		int stop_id = (adg)[i].size();
-
+        int stop_id = (*adg)[i].size();
 		
-		if (adg.past_locs[i] >= stop_id) {
-			// if (adg_idx + 1 < adg_queue.size()) {
-			// 	agent_adg_index[i]++;
-			// 	adg = adg_queue[adg_idx + 1];
-			// } else {
-			// 	continue;
-			// }
+		if (adg->past_locs[i] >= stop_id) {
 			actions[i] = Action::W;
 			num_finished++;
             continue;
         }
 
-		// auto curr_loc = lineariseCoords(env->curr_states[i].location);
-		// if (curr_loc != (adg)[i][adg.past_locs[i]]->start) {
-		// 	std::cout << "Agent " << i << " real location doesn't match" << std::endl;
-		// 	std::cout << "Agent " << i << " real location" << lineariseCoords(env->curr_states[i].location).first << "," << lineariseCoords(env->curr_states[i].location).second << std::endl;
-		// 	std::cout << "Agent " << i << " adg location " << (adg)[i][adg.past_locs[i]]->start.first << "," << (adg)[i][adg.past_locs[i]]->start.second << std::endl;
-		// 	return;
-		// }
-
-        auto& plan = (adg)[i];
+        auto& plan = (*adg)[i];
 		// std:: cout << "past locs" << adg->past_locs[i] << std::endl;
 		// std:: cout << "node" <<  plan[adg->past_locs[i]]->start.first << " " << plan[adg->past_locs[i]]->start.second << std::endl;
-        std::shared_ptr<ADG_namespace::Node> node = plan[adg.past_locs[i]];
+        std::shared_ptr<ADG_namespace::Node> node = plan[adg->past_locs[i]];
+        if (node->status == ADG_namespace::node_status::COMPLETED) {
+            continue;
+        }
         Action action = determineAction(node->start, node->goal, env->curr_states[i].orientation);
 
         bool waiting_for_dependencies = false;
-        for (auto dependency : node->incoming_edges) {
-
-            if (dependency->id != i && dependency->status != ADG_namespace::node_status::COMPLETED) {
-                    action = Action::W;
-                    waiting_for_dependencies = true;
-                	break;
+        for (auto d : node->incoming_edges) {
+            if (auto dependency = d.lock()) {
+                if (dependency->id != i && dependency->status != ADG_namespace::node_status::COMPLETED) {
+                        action = Action::W;
+                        waiting_for_dependencies = true;
+                        break;
+                }
             }
         }
 
@@ -362,7 +344,7 @@ void MAPFPlanner::getActions(vector<Action>& actions, ADG_namespace::ADG& adg)
 
 
         if (node->status == ADG_namespace::node_status::COMPLETED) {
-            adg.past_locs[i]++;
+            adg->past_locs[i]++;
         }
 
 
@@ -370,24 +352,24 @@ void MAPFPlanner::getActions(vector<Action>& actions, ADG_namespace::ADG& adg)
     }
 
 	if (num_finished == env->num_of_agents) {
-		adg.is_finished = true;
+		adg->is_finished = true;
 		// adg_queue.pop();
 	}
 }
 bool MAPFPlanner::validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id) {
 	const auto& t = env->curr_states[agent_id]; 
-	std::pair<int,int> real_loc = std::make_pair(t.location / env->cols,t.location - ((t.location / env->cols)*env->cols));
+	std::pair<int,int> real_loc = std::make_pair(get_y(t.location),get_x(t.location));
 	if (real_loc != node->start) {
 		// std::cout << "Agent " << agent_id << " real location" << real_loc.first << real_loc.second << " " << node->start.first << node->start.second << std::endl;
 		// std::cout << "Agent " << agent_id << " real location doesn't match" << std::endl;
 		return false;
 	}
 
-	if (node->start == node->goal && action == Action::W) return true;
+	if (node->start == node->goal) return action == Action::W;
 
-	int orientation = determineOrientation(node->goal.first -  real_loc.first, node->goal.second -  real_loc.second);
+	int orientation = determineOrientation(node->goal.first -  node->start.first, node->goal.second -  node->start.second);
 
-	if (node->start != node->goal && action == Action::FW && t.orientation == orientation) return true;
+	if (action == Action::FW && t.orientation == orientation) return true;
 
 	return false;
 }
@@ -511,6 +493,7 @@ void MAPFPlanner::readParameters(std::string file) {
     if (planner_str == "lns2") {
         planner = [this](int limit, std::vector< std::list<std::pair<int,int>>>& paths) {
             LNS2Plan(limit,paths);
+            
         };
     } 
 	// else if (planner_str == "lacam3") {
