@@ -40,7 +40,7 @@ public:
 	std::pair<int, int> lineariseCoords(int coord) const {
 		return {coord / env->cols, coord % env->cols};
 	}
-	void getActions(vector<Action>& actions, ADG_namespace::ADG& adg);
+	void getActions(vector<Action>& actions);
 	bool validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id);
 	int get_x (int k) { return k % env->cols; };
 	int get_y (int k) { return k / env->cols; };
@@ -61,10 +61,10 @@ public:
 	std::unordered_map<int,int> vertex_occupied;
 	std::mutex queue_mutex;
 	std::unique_ptr<std::thread> planner_thread;
+	std::unique_ptr<ADG_namespace::ADG> adg;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
 	std::function<void(int, std::vector< std::list<std::pair<int,int>>>&)> planner;
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
 
-	std::deque<std::shared_ptr<ADG_namespace::TransformedPaths>> plan_deque;
 };

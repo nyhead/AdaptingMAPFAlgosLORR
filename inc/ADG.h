@@ -6,6 +6,7 @@
 #include <unordered_set>
 #include <iostream>
 #include <queue>
+#include <fstream>
 namespace ADG_namespace {
     enum class node_status { STAGED, ONGOING, COMPLETED };
 
@@ -17,8 +18,8 @@ namespace ADG_namespace {
         std::pair<int, int> start;
         std::pair<int, int> goal;
         Action action;
-        std::vector<std::shared_ptr<Node>> incoming_edges;
-        std::vector<std::shared_ptr<Node>> edges; // Pointers to next nodes in the dependency graph
+        std::vector<std::weak_ptr<Node>> incoming_edges;
+        std::vector<std::weak_ptr<Node>> edges; // Pointers to next nodes in the dependency graph
     };
     struct PairHash {
         std::size_t operator()(const std::pair<int, int>& p) const {
@@ -32,6 +33,9 @@ namespace ADG_namespace {
             plans.resize(N);
         }
         ADG(const std::vector<std::list<std::pair<int, int>>>& paths) {
+            ofstream ADGFile("adg.txt");
+            ADGFile << "";
+            ADGFile.close();
             adJoin(paths);
         }
 
@@ -42,129 +46,185 @@ namespace ADG_namespace {
                 past_locs = std::vector<int>(N, 0);
                 plans.resize(N);
             }
-
-            for (size_t i = 0; i < N; ++i) {
-                auto it = paths[i].begin();
-                std::pair<int, int> p = *it;
-                goals.push_back(paths[i].back());
-                auto v = std::make_shared<Node>();
-                v->id = i;
-                v->start = p;
-                v->status = node_status::STAGED;
-                std::shared_ptr<Node> v_prev = nullptr;
-                if (paths[i].size() == 1) {
-                    v->goal = std::make_pair(p.first, p.second);
-                    plans[i].push_back(v);
-                    continue;
-                }
-                ++it; // Move to the next point in the path
-                for (size_t k = 1; it != paths[i].end(); ++it, ++k) {
-                    std::pair<int, int> p_k = *it;
-                    v->goal = p_k;
-                    plans[i].push_back(v);
-                
-                    if (v_prev) {
-                        v_prev->edges.push_back(v); // Add Type 1 dependency
-                    }
-                    v_prev = v;
-
-                    p = p_k;
-                    v = std::make_shared<Node>();
+                for (size_t i = 0; i < N; ++i) {
+                    auto it = paths[i].begin();
+                    std::pair<int, int> p = *it;
+                    // goals.push_back(paths[i].back());
+                    auto v = std::make_shared<Node>();
                     v->id = i;
                     v->start = p;
                     v->status = node_status::STAGED;
-                    v->timestep =  v_prev->timestep + 1;
-                    v->incoming_edges.push_back(v_prev);
-                }
-            }
-
-            // Map goal coordinates to a vector of nodes that have that goal.
-            std::unordered_map<std::pair<int, int>, std::vector<std::shared_ptr<Node>>, PairHash> goalMap;
-            for (size_t j = 0; j < N; ++j) {
-                for (auto& node : plans[j]) {
-                    goalMap[node->goal].push_back(node);
-                }
-            }
-            for (auto& entry : goalMap) {
-                std::sort(entry.second.begin(), entry.second.end(),
-                    [](const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
-                        return a->timestep < b->timestep;
-                    });
-            }
-
-            // Step 2: Add Type 2 dependencies
-            for (size_t i = 0; i < N; ++i) {
-                for (auto& node_i : plans[i]) {
-                 
-                    auto it = goalMap.find(node_i->start);
-                    if (it != goalMap.end()) {
-                        for (auto& node_j : it->second) {
-                           
-                            if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
-                                node_j->incoming_edges.push_back(node_i);
-                                break;
-                                if (!createsCycle(node_j, node_i)) { // look into circular ddependencies
-                                }
-                                // node_j->incoming_edges.push_back(node_i);
-                               
-                            }
+                    if (adjoin) {
+                        if (auto cmt_n = commit_cut[i].lock()) {
+                            v->timestep = cmt_n->timestep +1;
+                            cmt_n->edges.push_back(v);
+                            v->incoming_edges.push_back(cmt_n);
                         }
                     }
+                    std::shared_ptr<Node> v_prev = nullptr;
+                    if (paths[i].size() == 1) {
+                        v->goal = std::make_pair(p.first, p.second);
+                        plans[i].push_back(v);
+                        continue;
+                    }
+                    ++it; // Move to the next point in the path
+                    for (size_t k = 1; it != paths[i].end(); ++it, ++k) {
+                        std::pair<int, int> p_k = *it;
+                        v->goal = p_k;
+                        plans[i].push_back(v);
+                    
+                        if (v_prev) {
+                            v_prev->edges.push_back(v); // Add Type 1 dependency
+                        }
+                        v_prev = v;
+    
+                        p = p_k;
+                        v = std::make_shared<Node>();
+                        v->id = i;
+                        v->start = p;
+                        v->timestep = v_prev->timestep + 1;
+                        v->status = node_status::STAGED;
+                        v->incoming_edges.push_back(v_prev);
+                    }
                 }
-            }
+          
 
+            // // Map goal coordinates to a vector of nodes that have that goal.
+            // std::unordered_map<std::pair<int, int>, std::vector<std::shared_ptr<Node>>, PairHash> goalMap;
+            // for (size_t j = 0; j < N; ++j) {
+            //     for (auto& node : plans[j]) {
+            //         if (node->status != node_status::COMPLETED)
+            //             goalMap[node->goal].push_back(node);
+            //     }
+            // }
+            // for (auto& entry : goalMap) {
+            //     std::sort(entry.second.begin(), entry.second.end(),
+            //         [](const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
+            //             return a->timestep < b->timestep;
+            //         });
+            // }
+
+            // // Step 2: Add Type 2 dependencies
             // for (size_t i = 0; i < N; ++i) {
-            //     for (size_t k = 0; k < plans[i].size(); ++k) {
-            //         for (size_t j = 0; j < N; ++j) {
-            //             if (i != j) {
-            //                 for (size_t l = 0; l < plans[j].size(); ++l) {
+            //     for (auto& node_i : plans[i]) {
+            //         if (node_i->status == node_status::COMPLETED) continue;
+            //         auto it = goalMap.find(node_i->start);
+            //         if (it != goalMap.end()) {
+            //             for (auto& node_j : it->second) {
+                           
+            //                 if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
+                                
+            //                     node_j->incoming_edges.push_back(node_i);
+            //                     break;
+            //                     // if (!checkCycle(node_j, node_i)) {
 
-            //                     if (plans[i][k]->start == plans[j][l]->goal &&
-            //                         plans[i][k]->timestep <= plans[j][l]->timestep) {
-            //                             plans[i][k]->edges.push_back(plans[j][l]);
-            //                             plans[j][l]->incoming_edges.push_back(plans[i][k]);
-            //                         break;
-            //                     }
+            //                     // node_j->incoming_edges.push_back(node_i);
+            //                     // break;
+            //                     // } else {
+            //                     //     std::cout << "Detected a cycle from "<<  node_j->id << " to " << node_i->id << std::endl;
+            //                     // }
+           
+                               
             //                 }
             //             }
             //         }
             //     }
-            // }  
+            // }
+
+            for (size_t i = 0; i < N; ++i) {
+                for (size_t k = 0; k < plans[i].size(); ++k) {
+                    for (size_t j = 0; j < N; ++j) {
+                        if (i != j) {
+                            for (size_t l = 0; l < plans[j].size(); ++l) {
+
+                                if (plans[i][k]->start == plans[j][l]->goal &&
+                                    plans[i][k]->timestep <= plans[j][l]->timestep && (plans[i][k]->status != node_status::COMPLETED && plans[j][l]->status!= node_status::COMPLETED)) {
+                                        // plans[i][k]->edges.push_back(plans[j][l]);
+                                        plans[j][l]->incoming_edges.push_back(plans[i][k]);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }  
         }
-
+        void removeFinishedNodes() {
+            // for each agent's plan, remove completed nodes
+            for (auto &plan : plans) {
+                while (!plan.empty() && plan.front()->status == node_status::COMPLETED) {
+                    plan.erase(plan.begin());
+                }
+            }
+            // setting idxs of agents to 0 since all completed nodes from the beginning are remove
+            std::fill(past_locs.begin(), past_locs.end(), 0);
+        }
+        void pruneAfterCommitCut() {
+            // For each agent's plan, find the commit cut node and keep only nodes up to that point
+            for (size_t i = 0; i < plans.size(); ++i) {
+                if (i < commit_cut.size() && commit_cut[i].lock() != nullptr) {
+                    // Find the commit cut node in the plan
+                    if (auto cmmt_n = commit_cut[i].lock()) {
+                        auto it = std::find(plans[i].begin(), plans[i].end(), cmmt_n);
+                        if (it != plans[i].end()) {
+                            // Resize the plan so that nodes after the commit cut are removed
+                            plans[i].resize(std::distance(plans[i].begin(), it) + 1);
+                        }
+                    }
+                }
+            }
+  
+            // std::fill(past_locs.begin(), past_locs.end(), 0);
+        }
         void print() {
+            // Document the ADG structure for debugging
+            ofstream ADGFile("adg.txt", ofstream::app);
+            ADGFile << "NEW_ADG" << std::endl;
+            auto statusToString = [](node_status s) {
+                switch (s) {
+                    case node_status::STAGED:
+                        return "S";
+                        break;
+                    case node_status::ONGOING:
+                        return "O";
+                        break;
+                    case node_status::COMPLETED:
+                        return "C";
+                        break;
+                };
+                
+            };
+            auto printNode = [s = statusToString, &ADGFile](const std::shared_ptr<Node>& n, std::string ending) {
+                ADGFile << '(' << n->id << ' ' << n->timestep 
+                << "/ (" << n->start.first << "," << n->start.second << ")/ (" << n->goal.first << "," << n->goal.second << ")/" << s(n->status) << ")";
+                ADGFile<<ending;
+            };
+
             for (const auto& plan : plans) {
                 for (const auto& n: plan) {
-                    std::cout << '(' << n->id << ' ' << n->timestep 
-                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << ")), ";
+                    ADGFile  << "incoming edges: ";
+                    for (const auto& e: n->incoming_edges) {
+                        if (auto edge = e.lock()) {
+                            printNode(edge, "-");
+                        }
+                    }
+                    ADGFile << "|";
+                    printNode(n, "| ");
+
+                    ADGFile  << "edges: ";
+                    for (const auto& e: n->edges) {
+                        if (auto edge = e.lock()) {
+                            printNode(edge, " ");
+                        }
+                    }
+
+                    ADGFile << std::endl;
                 }
-                std::cout << std::endl;
+                ADGFile << std::endl;
 
             }
 
-            for (const auto& plan : plans) {
-                for (const auto& n: plan) {
-                    std::cout  << "incoming edges: ";
-                    for (const auto& edge: n->incoming_edges) {
-                    std::cout << '(' << edge->id << ' '  << edge->timestep 
-                    << ", (" << edge->start.first << "," << edge->start.second << "), (" << edge->goal.first << "," << edge->goal.second << ")) ";
-
-                    }
-                    std::cout << "| (" << n->id << ' ' << n->timestep 
-                    << ", (" << n->start.first << "," << n->start.second << "), (" << n->goal.first << "," << n->goal.second << "))| ";
-
-                    std::cout  << "edges: ";
-                    for (const auto& edge: n->edges) {
-                    std::cout << '(' << edge->id << ' '  << edge->timestep 
-                    << ", (" << edge->start.first << "," << edge->start.second << "), (" << edge->goal.first << "," << edge->goal.second << ")) ";
-
-                    }
-
-                    std::cout << std::endl;
-                }
-                std::cout << std::endl;
-
-            }
+            ADGFile.close();
         }
 
         // Overload the subscript operator to access plans
@@ -179,13 +239,12 @@ namespace ADG_namespace {
 
         void clear() {
             plans.clear();
-            visited.clear();
         }
 
-        std::queue<std::shared_ptr<Node>> computeDesiredSet() {
-            std::vector<int> start;
+        // desired set is the subset of committed nodes
+        std::queue<std::weak_ptr<Node>> computeDesiredSet() {
 
-            std::queue<std::shared_ptr<Node>> desired;
+            std::queue<std::weak_ptr<Node>> desired;
             for (int i = 0; i < plans.size(); i++) {
                 int c = lookahead;
                 std::shared_ptr<Node> selected = nullptr;
@@ -200,31 +259,37 @@ namespace ADG_namespace {
                     selected = plans[i].back();
 
                 if (selected)
-                    desired.push(selected);
+                    desired.push(std::weak_ptr<Node>(selected));
             }
             return desired;
         }
 
         void computeCommitCut() {
             auto desired = computeDesiredSet();
-            // std::vector<std::shared_ptr<Node>> commit_cut; 
-            std::unordered_set<std::shared_ptr<Node>> reachable;
             
-
+            // reachable set is the superset of committed nodes
+            std::unordered_set<std::shared_ptr<Node>> reachable;
+            // find all reachable nodes from the desired set by going backwars
             while (!desired.empty()) {
-                auto p = desired.front();
+                std::weak_ptr<Node> w = desired.front();
                 desired.pop();
-                if (reachable.insert(p).second) { // if the element was inserted                    
-                    for (auto u : p->incoming_edges) {
-                        desired.push(u);
+                if (auto p = w.lock()) {
+                    if (reachable.insert(p).second) { // if the element was inserted                    
+                        for (auto i_e : p->incoming_edges) {
+                            if (auto u = i_e.lock())
+                                desired.push(u);
+                        }
                     }
                 }
                 
             }
+            commit_cut.clear();
+            commit_cut.resize(plans.size());
 
+            // selecting the node with max timestep (latest) to ensure new plan doesn't have dependencies to the old plan
             for (int j = 0; j < plans.size(); j++) {
                 std::shared_ptr<Node> latest = nullptr;
-                for (const auto& p: reachable) {
+                for (auto p: reachable) {
                     // std::cout << "reachable id " << p->id << std::endl;
                     if (p->id != j) continue;
                     if (!latest || p->timestep > latest->timestep) { 
@@ -232,62 +297,59 @@ namespace ADG_namespace {
                     }
 
                 }
-                // if (latest)
-                commit_cut.push_back(latest);
-                
+
+                commit_cut[j] = std::weak_ptr<Node>(latest);
             }
         }
+
 
 
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
         int lookahead = 1;
-        std::vector<std::shared_ptr<Node>> commit_cut;
+        std::vector<std::weak_ptr<Node>> commit_cut;
         
-    private:
-        std::vector<std::vector<std::shared_ptr<Node>>> plans;
-        std::unordered_set<std::shared_ptr<Node>> visited;
-        bool createsCycle(const std::shared_ptr<Node>& from, const std::shared_ptr<Node>& to) {
+        private:
+            std::vector<std::vector<std::shared_ptr<Node>>> plans;
+            bool checkCycleHelper(const std::shared_ptr<Node>& current,
+                                  const std::shared_ptr<Node>& target,
+                                  std::unordered_set<std::shared_ptr<Node>>& recStack,
+                                  std::unordered_set<std::shared_ptr<Node>>& visited) {
 
-            return hasPath(to, from, visited);
-        }
+                if (current == target)
+                    return true;
 
-        // Recursive function to check if there is a path from 'current' to 'target'
-        bool hasPath(const std::shared_ptr<Node>& current, const std::shared_ptr<Node>& target, std::unordered_set<std::shared_ptr<Node>>& visited) {
-            if (current == target) {
-                return true;
-            }
+                if (visited.find(current) != visited.end())
+                    return false;
 
-            if (visited.find(current) != visited.end()) {
+                visited.insert(current);
+                recStack.insert(current);
+
+                for (const auto& weak_edge : current->incoming_edges) {
+                    if (auto next = weak_edge.lock()) {
+
+                        if (recStack.find(next) != recStack.end())
+                            return true;
+
+                        if (checkCycleHelper(next, target, recStack, visited))
+                            return true;
+                    }
+                }
+                recStack.erase(current);
                 return false;
             }
 
-            visited.insert(current);
-            for (const auto& neighbor : current->edges) {
-                if (hasPath(neighbor, target, visited)) {
+
+            bool checkCycle(const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
+                if (a == b)
                     return true;
-                }
-            }
 
-            return false;
-        }
-    };
-
-    class TransformedPaths {
-        public: 
-            int cutoff;
-            bool is_finished = false;
-            int idx = 0;
-            std::vector<std::vector<Node>> paths;
-            TransformedPaths(int N) {paths.resize(N);}
-            void fillActionsColumnAt(int c_idx, std::vector<Action>& actions) {
-                assert (paths.size() > 0);
-                assert (c_idx < paths[0].size());
-
-                for (int i = 0; i < paths.size(); i ++) {
-                    actions[i] = paths[i][c_idx].action;
-                }
+                std::unordered_set<std::shared_ptr<Node>> visited;
+                std::unordered_set<std::shared_ptr<Node>> recStack;
+                return checkCycleHelper(a, b, recStack, visited);
             }
     };
+
+
 }
