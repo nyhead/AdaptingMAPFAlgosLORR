@@ -41,7 +41,7 @@ public:
 		return {coord / env->cols, coord % env->cols};
 	}
 	void getActions(vector<Action>& actions);
-	bool validateAction(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id);
+	bool validateCompletion(Action action, std::shared_ptr<ADG_namespace::Node> node, int agent_id);
 	int get_x (int k) { return k % env->cols; };
 	int get_y (int k) { return k / env->cols; };
 	bool checkAllAgentsSameAdg();
@@ -66,5 +66,5 @@ public:
 	std::function<void(int, std::vector< std::list<std::pair<int,int>>>&)> planner;
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
-
+	bool replan_needed = false;
 };
