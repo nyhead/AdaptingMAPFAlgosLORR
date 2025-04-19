@@ -39,14 +39,22 @@ namespace ADG_namespace {
             adJoin(paths);
         }
 
-        void adJoin (const std::vector<std::list<std::pair<int, int>>>& paths, bool adjoin = false)  {
+        void adJoin (const std::vector<std::list<std::pair<int, int>>>& paths, bool adjoin = false, int curr_timestep = 0)  {
             // Step 1: Add ADG vertices and Type 1 dependencies
-            size_t N = paths.size();
+            int N = paths.size();
+            int max_timestep = INT_MIN;
             if (!adjoin) {
                 past_locs = std::vector<int>(N, 0);
                 plans.resize(N);
             }
-                for (size_t i = 0; i < N; ++i) {
+            if (adjoin) {
+                for (int i = 0; i < N; ++i) {
+                    if (max_timestep < plans[i].back()->timestep) {
+                        max_timestep = plans[i].back()->timestep;
+                    }
+                }
+            }
+                for (int i = 0; i < N; ++i) {
                     auto it = paths[i].begin();
                     std::pair<int, int> p = *it;
                     // goals.push_back(paths[i].back());
@@ -56,7 +64,7 @@ namespace ADG_namespace {
                     v->status = node_status::STAGED;
                     if (adjoin) {
                         if (auto cmt_n = commit_cut[i].lock()) {
-                            v->timestep = cmt_n->timestep +1;
+                            v->timestep = (max_timestep+1);
                             cmt_n->edges.push_back(v);
                             v->incoming_edges.push_back(cmt_n);
                         }
@@ -68,7 +76,7 @@ namespace ADG_namespace {
                         continue;
                     }
                     ++it; // Move to the next point in the path
-                    for (size_t k = 1; it != paths[i].end(); ++it, ++k) {
+                    for (int k = 1; it != paths[i].end(); ++it, ++k) {
                         std::pair<int, int> p_k = *it;
                         v->goal = p_k;
                         plans[i].push_back(v);
@@ -89,65 +97,67 @@ namespace ADG_namespace {
                 }
           
 
-            // // Map goal coordinates to a vector of nodes that have that goal.
-            // std::unordered_map<std::pair<int, int>, std::vector<std::shared_ptr<Node>>, PairHash> goalMap;
-            // for (size_t j = 0; j < N; ++j) {
-            //     for (auto& node : plans[j]) {
-            //         if (node->status != node_status::COMPLETED)
-            //             goalMap[node->goal].push_back(node);
-            //     }
-            // }
-            // for (auto& entry : goalMap) {
-            //     std::sort(entry.second.begin(), entry.second.end(),
-            //         [](const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
-            //             return a->timestep < b->timestep;
-            //         });
-            // }
+            // Map goal coordinates to a vector of nodes that have that goal.
+            std::unordered_map<std::pair<int, int>, std::vector<std::shared_ptr<Node>>, PairHash> goalMap;
+            for (size_t j = 0; j < N; ++j) {
+                for (auto& node : plans[j]) {
+                    if (node->status != node_status::COMPLETED)
+                        goalMap[node->goal].push_back(node);
+                }
+            }
+            for (auto& entry : goalMap) {
+                std::sort(entry.second.begin(), entry.second.end(),
+                    [](const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
+                        return a->timestep < b->timestep;
+                    });
+            }
 
-            // // Step 2: Add Type 2 dependencies
-            // for (size_t i = 0; i < N; ++i) {
-            //     for (auto& node_i : plans[i]) {
-            //         if (node_i->status == node_status::COMPLETED) continue;
-            //         auto it = goalMap.find(node_i->start);
-            //         if (it != goalMap.end()) {
-            //             for (auto& node_j : it->second) {
+            // Step 2: Add Type 2 dependencies
+            for (size_t i = 0; i < N; ++i) {
+                for (auto& node_i : plans[i]) {
+                    if (node_i->status == node_status::COMPLETED) continue;
+                    auto it = goalMap.find(node_i->start);
+                    if (it != goalMap.end()) {
+                        for (auto& node_j : it->second) {
                            
-            //                 if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
+                            if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
                                 
-            //                     node_j->incoming_edges.push_back(node_i);
-            //                     break;
-            //                     // if (!checkCycle(node_j, node_i)) {
+                                node_j->incoming_edges.push_back(node_i);
+                                break;
+                                // if (!checkCycle(node_j, node_i)) {
 
-            //                     // node_j->incoming_edges.push_back(node_i);
-            //                     // break;
-            //                     // } else {
-            //                     //     std::cout << "Detected a cycle from "<<  node_j->id << " to " << node_i->id << std::endl;
-            //                     // }
+                                // node_j->incoming_edges.push_back(node_i);
+                                // break;
+                                // } else {
+                                //     std::cout << "Detected a cycle from "<<  node_j->id << " to " << node_i->id << std::endl;
+                                // }
            
                                
-            //                 }
-            //             }
-            //         }
-            //     }
-            // }
-
-            for (size_t i = 0; i < N; ++i) {
-                for (size_t k = 0; k < plans[i].size(); ++k) {
-                    for (size_t j = 0; j < N; ++j) {
-                        if (i != j) {
-                            for (size_t l = 0; l < plans[j].size(); ++l) {
-
-                                if (plans[i][k]->start == plans[j][l]->goal &&
-                                    plans[i][k]->timestep <= plans[j][l]->timestep && (plans[i][k]->status != node_status::COMPLETED && plans[j][l]->status!= node_status::COMPLETED)) {
-                                        // plans[i][k]->edges.push_back(plans[j][l]);
-                                        plans[j][l]->incoming_edges.push_back(plans[i][k]);
-                                    break;
-                                }
                             }
                         }
                     }
                 }
-            }  
+            }
+
+            // for (size_t i = 0; i < N; ++i) {
+            //     for (size_t k = 0; k < plans[i].size(); ++k) {
+            //         for (size_t j = 0; j < N; ++j) {
+            //             if (i != j) {
+            //                 for (size_t l = 0; l < plans[j].size(); ++l) {
+
+            //                     if (plans[i][k]->start == plans[j][l]->goal &&
+            //                         plans[i][k]->timestep <= plans[j][l]->timestep && (plans[i][k]->status != node_status::COMPLETED && plans[j][l]->status!= node_status::COMPLETED)) {
+            //                             // plans[i][k]->edges.push_back(plans[j][l]);
+            //                             plans[j][l]->incoming_edges.push_back(plans[i][k]);
+            //                         break;
+            //                     }
+            //                 }
+            //             }
+            //         }
+            //     }
+            // }  
+
+            
         }
         void removeFinishedNodes() {
             // for each agent's plan, remove completed nodes
@@ -168,14 +178,29 @@ namespace ADG_namespace {
                         auto it = std::find(plans[i].begin(), plans[i].end(), cmmt_n);
                         if (it != plans[i].end()) {
                             // Resize the plan so that nodes after the commit cut are removed
-                            plans[i].resize(std::distance(plans[i].begin(), it) + 1);
+                            int newLen = std::distance(plans[i].begin(), it) + 1;
+                            plans[i].resize(newLen);
                         }
                     }
+                }
+            }
+
+            for (auto& plan : plans) {
+                for (auto& n : plan) {
+                    n->incoming_edges.erase(
+                        std::remove_if(n->incoming_edges.begin(),
+                                    n->incoming_edges.end(),
+                                    [](const std::weak_ptr<Node>& w){
+                                        return w.expired();
+                                    }),
+                        n->incoming_edges.end());
                 }
             }
   
             // std::fill(past_locs.begin(), past_locs.end(), 0);
         }
+        
+
         void print() {
             // Document the ADG structure for debugging
             ofstream ADGFile("adg.txt", ofstream::app);
@@ -292,12 +317,14 @@ namespace ADG_namespace {
                 for (auto p: reachable) {
                     // std::cout << "reachable id " << p->id << std::endl;
                     if (p->id != j) continue;
-                    if (!latest || p->timestep > latest->timestep) { 
+                    if (!latest || p->timestep >= latest->timestep) { 
                         latest = p;
                     }
 
                 }
-
+                if (!latest) {
+                    latest = plans[j].back();
+                }
                 commit_cut[j] = std::weak_ptr<Node>(latest);
             }
         }
