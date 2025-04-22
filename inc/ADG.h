@@ -121,18 +121,8 @@ namespace ADG_namespace {
                         for (auto& node_j : it->second) {
                            
                             if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
-                                
                                 node_j->incoming_edges.push_back(node_i);
-                                break;
-                                // if (!checkCycle(node_j, node_i)) {
-
-                                // node_j->incoming_edges.push_back(node_i);
-                                // break;
-                                // } else {
-                                //     std::cout << "Detected a cycle from "<<  node_j->id << " to " << node_i->id << std::endl;
-                                // }
-           
-                               
+                                break;                     
                             }
                         }
                     }
@@ -337,45 +327,23 @@ namespace ADG_namespace {
         int lookahead = 1;
         std::vector<std::weak_ptr<Node>> commit_cut;
         
+        std::vector<std::vector<std::shared_ptr<Node>>> plans;
         private:
-            std::vector<std::vector<std::shared_ptr<Node>>> plans;
-            bool checkCycleHelper(const std::shared_ptr<Node>& current,
-                                  const std::shared_ptr<Node>& target,
-                                  std::unordered_set<std::shared_ptr<Node>>& recStack,
-                                  std::unordered_set<std::shared_ptr<Node>>& visited) {
+        
 
-                if (current == target)
-                    return true;
-
-                if (visited.find(current) != visited.end())
-                    return false;
-
-                visited.insert(current);
-                recStack.insert(current);
-
-                for (const auto& weak_edge : current->incoming_edges) {
-                    if (auto next = weak_edge.lock()) {
-
-                        if (recStack.find(next) != recStack.end())
-                            return true;
-
-                        if (checkCycleHelper(next, target, recStack, visited))
-                            return true;
-                    }
+        bool checkCycle(const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
+            if (a->id == b->id && a->timestep == b->timestep)
+                return true;
+            
+            for (auto e_w: a->incoming_edges) {
+                if (auto e = e_w.lock()) {
+                    if (checkCycle(e,b)) 
+                        return true;
                 }
-                recStack.erase(current);
-                return false;
             }
-
-
-            bool checkCycle(const std::shared_ptr<Node>& a, const std::shared_ptr<Node>& b) {
-                if (a == b)
-                    return true;
-
-                std::unordered_set<std::shared_ptr<Node>> visited;
-                std::unordered_set<std::shared_ptr<Node>> recStack;
-                return checkCycleHelper(a, b, recStack, visited);
-            }
+            
+            return false;
+        }
     };
 
 

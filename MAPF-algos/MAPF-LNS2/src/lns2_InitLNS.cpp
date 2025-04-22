@@ -389,7 +389,6 @@ bool LNS2_PREFIX_InitLNS::getInitialSolution()
             if (agents[id].path.empty()) {
                 std::cout << "agent empty path" << id << std::endl;
             } 
-            std::cout << "agent empty path" << id << std::endl;
         } 
         assert(!agents[id].path.empty() && agents[id].path.back().location == agents[id].path_planner->goal_location);
         if (agents[id].path_planner->num_collisions > 0)

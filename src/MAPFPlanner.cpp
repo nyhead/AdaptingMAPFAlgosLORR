@@ -65,6 +65,9 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 
     if  (adg) {
         // adg->print();
+        if (std::count(actions.begin(), actions.end(), Action::W) == actions.size()) {
+            adg.reset();
+        }
     }
     return;
 }
@@ -80,7 +83,7 @@ bool MAPFPlanner::checkAllAgentsSameAdg() {
 	return true;
 }
 
-std::optional<int> getSecondLocation(const SharedEnvironment* env, int agent_id) {
+int getSecondLocation(const SharedEnvironment* env, int agent_id) {
     int task_id = env->curr_task_schedule[agent_id];
     if (task_id != -1 && env->task_pool.find(task_id) != env->task_pool.end()) {
         const Task& task = env->task_pool.at(task_id);
@@ -88,7 +91,7 @@ std::optional<int> getSecondLocation(const SharedEnvironment* env, int agent_id)
             return task.locations[task.idx_next_loc+1];
         }
     }
-    return std::nullopt;
+    return -1;
 }
 
 void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std::vector<int>& goal_locations) {
@@ -110,7 +113,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
             if (j_d == 0) multiplier++;
             if (nx < 0 || nx >= env->cols || ny < 0 || ny >= env->rows)
                 continue;
-            if (goal_location_exists.count(nstart) == 0 && !env->map[nstart])
+            if (goal_location_exists.count(nstart) == 0 && !env->map[nstart]) 
                 break;
         }
         return nstart;
@@ -120,7 +123,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
 
     if (!adg)
     {        
-        std::cout<<"creating new  adg"  << std::endl;
+        // std::cout<<"creating new  adg"  << std::endl;
         for (int i = 0; i < env->num_of_agents; i++) {
                 int start = env->curr_states.at(i).location;
                 start_locations.push_back(start);
@@ -151,11 +154,11 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
             int start = start_y * env->cols + start_x;
             start_locations.push_back(start);
             int goal = env->goal_locations[i].front().first;
-            // if (start == goal) {
-            //     auto t = getSecondLocation(env, i);
-            //     goal = t ? *t : goal;
-            // }
-            if (goal > env->rows*env->cols || env->goal_locations[i].empty() || goal_location_exists.count(goal) > 0) {
+            if (start == goal) {
+                int t = getSecondLocation(env, i);
+                goal = t != -1 ? t : goal;
+            }
+            if (goal > env->rows*env->cols || env->map[goal] || env->goal_locations[i].empty() || goal_location_exists.count(goal) > 0) {
                 int newGoalLocation = findNewGoalLocation(start);
 
                 goal_locations.push_back(newGoalLocation);
@@ -184,7 +187,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
 
     // General experiment parameters.
     double cutoffTime = limit;                   // cutoff time in seconds
-    int screen = 3;                               // screen option (0: none; 1: LNS results; etc.)
+    int screen = 1;                               // screen option (0: none; 1: LNS results; etc.)
     int seed = 0;                                 // random seed (0 by default)
 
     // Solver selection and options.
@@ -224,14 +227,14 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
 
 	findStartGoalLocations(instance.start_locations, instance.goal_locations);
 
-	for (int i = 0; i < env->num_of_agents; i++) {
-		if (instance.start_locations[i] == instance.goal_locations[i]) {
-			std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
-			continue;
-		}
-		std::cout << "start agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]);
-		std::cout << "\t goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
-	}
+	// for (int i = 0; i < env->num_of_agents; i++) {
+	// 	if (instance.start_locations[i] == instance.goal_locations[i]) {
+	// 		std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
+	// 		continue;
+	// 	}
+	// 	std::cout << "start agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]);
+	// 	std::cout << "\t goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
+	// }
  
 
 
