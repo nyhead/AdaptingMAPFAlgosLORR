@@ -33,14 +33,13 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
         adg = std::make_unique<ADG_namespace::ADG>(paths);
 	}
 
-    // if (adg) {
-    //     adg->print();
-    // } 
+
     getActions(actions);
     // if (adg && adg->is_finished) {
     //     adg.reset();
     //     replan_needed = false;
     // }
+    
     if (replan_needed) {
 
 
@@ -48,19 +47,20 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
         
         adg->pruneAfterCommitCut(); // prepare for joining the new plan
         vector<list<pair<int,int>>> newPaths(env->num_of_agents);
-        planner(limit, newPaths); 
-        // adg->rebuildType2();
-        
+        bool succ = planner(limit, newPaths); 
+
+        if (!succ) {
+            std::cout << "planner returned empty paths" << std::endl;
+            adg.reset();
+            replan_needed = false;
+            return;
+        }
         adg->adJoin(newPaths, true, env->curr_timestep);
         adg->removeFinishedNodes();//  remove finished nodes to save space
-        // adg->rebuildType2();
+
         adg->commit_cut.clear();
 
         replan_needed = false;
-        // actions.clear();
-        // actions.clear();
-        // std::cerr << "after commit cut construction orientation of the agent 6 at timestep" << env->curr_timestep << " is " << env->curr_states[6].orientation << std::endl;
-        // std::cerr << " after commit cut construction location of the agent 6 at timestep" << env->curr_timestep << " is " << get_y(env->curr_states[6].location) << "," << get_x(env->curr_states[6].location) << std::endl;
     }    
 
     if  (adg) {
@@ -100,7 +100,8 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
 
     auto findNewGoalLocation = [&](int start) -> int {
         int j_d = 0;
-        int multiplier = 1;
+        // in eecbs, sipp might have paths coming through goals of other agents
+        int multiplier = 5;
         int y = get_y(start), x = get_x(start); 
         int nstart = y * env->cols + x;
         int ny = y, nx = x;
@@ -158,7 +159,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
                 int t = getSecondLocation(env, i);
                 goal = t != -1 ? t : goal;
             }
-            if (goal > env->rows*env->cols || env->map[goal] || env->goal_locations[i].empty() || goal_location_exists.count(goal) > 0) {
+            if (goal == -1 || goal > env->rows*env->cols || env->map[goal] || env->goal_locations[i].empty() || goal_location_exists.count(goal) > 0) {
                 int newGoalLocation = findNewGoalLocation(start);
 
                 goal_locations.push_back(newGoalLocation);
@@ -170,7 +171,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
         }
     }
 }
-void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>>& paths)
+bool MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>>& paths)
 {
     paths.resize(env->num_of_agents);
 	std::cout << "LNS PLAN" << std::endl;
@@ -239,6 +240,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
 
 
     // Choose and run the solver based on the default selection.
+    bool succ = false;
     if (solverType == "LNS")
     {
         LNS2_PREFIX_LNS lns(instance, cutoffTime,
@@ -252,7 +254,7 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
                 sipp,
                 screen,
                 pipp_option);
-        bool succ = lns.run();
+        succ = lns.run();
         if (succ)
         {
 			for (const auto &agent : lns.agents)
@@ -309,6 +311,236 @@ void MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
         cerr << "Solver " << solverType << " does not exist!" << endl;
         exit(-1);
     }
+
+    return succ;
+}
+
+bool MAPFPlanner::ECBSplan(int limit, std::vector<std::list<std::pair<int,int>>>& paths) {
+
+		
+    high_level_solver_type s = high_level_solver_type::EES;
+
+    EECBS_PREFIX_heuristics_type h = EECBS_PREFIX_heuristics_type::WDG;
+
+
+    EECBS_PREFIX_heuristics_type h_hat = EECBS_PREFIX_heuristics_type::GLOBAL; // inadmissible heuristics
+
+
+    conflict_selection conflict = conflict_selection::EARLIEST;
+    node_selection n = node_selection::NODE_CONFLICTPAIRS;
+
+
+    ///////////////////////////////////////////////////////////////////////////
+    EECBS_PREFIX_Instance instance;
+
+    instance.num_of_cols = env->cols;
+    instance.num_of_rows = env->rows;
+    instance.map_size = instance.num_of_cols*instance.num_of_rows;
+    instance.my_map = env->map;
+
+    instance.num_of_agents = env->num_of_agents;
+    std::unordered_map<int, int> goal_location_exists;
+    
+    findStartGoalLocations(instance.start_locations, instance.goal_locations);
+    
+	for (int i = 0; i < env->num_of_agents; i++) {
+		if (instance.start_locations[i] == instance.goal_locations[i]) {
+			std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
+			continue;
+		}
+		std::cout << "start agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]);
+		std::cout << "\t goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
+	}
+
+    int restart = 1;
+    int runs = 1 + restart;
+    //////////////////////////////////////////////////////////////////////
+    // initialize the solver
+
+    ECBS ecbs(instance, true, 2);
+    ecbs.setPrioritizeConflicts(true);
+    ecbs.setDisjointSplitting(true);
+    ecbs.setBypass(true);
+    ecbs.setRectangleReasoning(true);
+    ecbs.setCorridorReasoning(true);
+    ecbs.setHeuristicType(h, h_hat);
+    ecbs.setTargetReasoning(true);
+    ecbs.setMutexReasoning(false);
+    ecbs.setConflictSelectionRule(conflict);
+    ecbs.setNodeSelectionRule(n);
+    ecbs.setSavingStats(false);
+    ecbs.setHighLevelSolver(s, 1.2);
+    //////////////////////////////////////////////////////////////////////
+    // run
+    double runtime = 0;
+    int lowerbound = 0;
+    int cutoffTime = 60;
+
+    bool succ = false;
+    try {
+        for (int i = 0; i < runs; i++)
+        {
+            ecbs.clear();
+            ecbs.solve(cutoffTime / runs, lowerbound);
+            runtime += ecbs.runtime;
+            if (ecbs.solution_found) {
+                succ = true;
+                for (int i = 0; i < instance.num_of_agents; i++) {
+                    for (int j = 0; j < ecbs.paths[i]->size(); j++) {
+                        auto t = ecbs.paths[i]->at(j);
+    
+                        paths[i].emplace_back(
+                        instance.getRowCoordinate(t.location), instance.getColCoordinate(t.location)
+                        );
+                    }
+                }				
+                break;
+            }
+            lowerbound = ecbs.getLowerBound();
+            ecbs.randomRoot = true;
+            cout << "Failed to find solutions in Run " << i << endl;
+        }
+    
+        ecbs.runtime = runtime;
+        ecbs.clearSearchEngines();
+    } 
+    catch (...) {
+        std::cerr << "Exception caught: "<< std::endl;
+    }
+
+    // if (ecbs.solution_found) {
+    //     ecbs.savePaths("ecbs_paths.txt");
+    // }
+        
+    return succ;
+}
+
+bool MAPFPlanner::LACAMplan(int limit, std::vector<std::list<std::pair<int,int>>>& paths) {
+	const std::string map_name = "default_map.txt";      
+	const std::string scen_name = "";                    
+	const std::string num_str = "1";                 
+	const std::string seed_str = "0";                    
+	const std::string verbose_str = "0";                   
+	const std::string time_limit_sec_str = "3";            
+	const std::string output_name = "./build/result.txt";  
+	const bool log_short = false; 
+
+	// solver parameters defaults
+	const bool flg_no_all = false;
+	const bool flg_no_star = false;
+	const std::string random_insert_prob1_str = "0.1";
+	const std::string random_insert_prob2_str = "0.01";
+	const bool random_insert_init_node = false;
+	const bool flg_no_swap = false;
+	const bool flg_no_multi_thread = false;
+	const std::string pibt_num_str = "10";
+	const bool flg_no_scatter = false;
+	const std::string scatter_margin_str = "10";
+	const bool flg_no_refiner = false;
+	const std::string refiner_num_str = "4";
+	const std::string recursive_rate_str = "0.5";
+	const std::string recursive_time_limit_str = "2000";
+	const std::string checkpoints_duration_str = "5";
+
+	// Convert string parameters to numeric types
+	const auto verbose = std::stoi(verbose_str);
+	const auto time_limit_sec = std::stoi(time_limit_sec_str);
+	const auto seed = std::stoi(seed_str);
+	const auto N = env->num_of_agents;
+
+
+	// Set solver parameters based on defaults
+	LACAM_PREFIX_Planner::FLG_SWAP = !flg_no_swap && !flg_no_all;
+	LACAM_PREFIX_Planner::FLG_STAR = !flg_no_star && !flg_no_all;
+	LACAM_PREFIX_Planner::FLG_MULTI_THREAD = !flg_no_multi_thread && !flg_no_all;
+	LACAM_PREFIX_Planner::PIBT_NUM = flg_no_all ? 1 : std::stoi(pibt_num_str);
+	LACAM_PREFIX_Planner::FLG_REFINER = !flg_no_refiner && !flg_no_all;
+	LACAM_PREFIX_Planner::REFINER_NUM = std::stoi(refiner_num_str);
+	LACAM_PREFIX_Planner::FLG_SCATTER = !flg_no_scatter && !flg_no_all;
+	LACAM_PREFIX_Planner::SCATTER_MARGIN = std::stoi(scatter_margin_str);
+	LACAM_PREFIX_Planner::RANDOM_INSERT_PROB1 = flg_no_all ? 0 : std::stof(random_insert_prob1_str);
+	LACAM_PREFIX_Planner::RANDOM_INSERT_PROB2 = flg_no_all ? 0 : std::stof(random_insert_prob2_str);
+	LACAM_PREFIX_Planner::FLG_RANDOM_INSERT_INIT_NODE = random_insert_init_node && !flg_no_all;
+	LACAM_PREFIX_Planner::RECURSIVE_RATE = flg_no_all ? 0 : std::stof(recursive_rate_str);
+	LACAM_PREFIX_Planner::RECURSIVE_TIME_LIMIT = flg_no_all ? 0 : std::stof(recursive_time_limit_str) * 1000;
+	LACAM_PREFIX_Planner::CHECKPOINTS_DURATION = std::stof(checkpoints_duration_str) * 1000;
+
+	// Solve the problem
+
+	if  (!ins)
+		ins = std::make_shared<LACAM_PREFIX_Instance>(env->map, env->cols, env->rows, N);
+	ins->starts.clear();
+	ins->goals.clear();
+    std::vector<int> start_locations, goal_locations;
+
+    findStartGoalLocations(start_locations, goal_locations);
+    
+	for (int i = 0; i < env->num_of_agents; i++) {
+
+		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+        [&](const LACAM_PREFIX_Vertex* n) {
+            return n->index == start_locations[i];
+        });
+		if (start == ins->G->V.end()) {
+			std::cerr << "Error: Start vertex not found for agent " << i << std::endl;
+			std::cerr << "Start Location: " << env->curr_states.at(i).location << std::endl;
+			continue; // Skip this agent
+		}
+		ins->starts.push_back(*start);
+
+		auto goal = std::find_if(ins->G->V.begin(), ins->G->V.end(),
+        [&](const LACAM_PREFIX_Vertex* n) {
+            return n->index == goal_locations[i];
+        });;
+
+		if (goal == ins->G->V.end()) {
+        std::cerr << "Error: Goal vertex not found for agent " << i << std::endl;
+		std::cerr << "Goal Location: " << env->goal_locations.at(i).front().first << std::endl;
+        continue; // Skip this agent
+    }
+		
+		ins->goals.push_back(*goal);
+	}
+    bool succ = false;
+	if (!ins->is_valid(1)) return succ;
+
+	// Solve the problem
+	const auto deadline = Deadline(time_limit_sec * 1000);
+	const auto solution = solve(*ins, verbose - 1, &deadline, seed);
+	const auto comp_time_ms = deadline.elapsed_ms();
+
+
+
+
+	// failure
+	if (solution.empty()) {
+        info(1, verbose, "failed to solve");
+		return succ;
+	} else {
+		succ = true;
+	}
+		
+
+	// check feasibility
+	if (!is_feasible_solution(*ins, solution, verbose)) {
+        info(0, verbose, "invalid solution");
+        succ = false;
+	}
+
+	// Post processing: print stats and write log
+	print_stats(verbose, &deadline, *ins, solution, comp_time_ms);
+	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed, log_short);
+	paths = std::vector< std::list<std::pair<int,int>>>(N);
+	for (const auto& s : solution) {
+		for (int i = 0; i < s.size(); i++) {
+			auto t = s[i];
+			paths[i].emplace_back(
+				get_y(t->index), get_x(t->index)
+			);
+		}
+	}
+
+    return succ;
 }
 
 void MAPFPlanner::getActions(vector<Action>& actions)
@@ -529,20 +761,25 @@ void MAPFPlanner::readParameters(std::string file) {
     
     if (planner_str == "lns2") {
         planner = [this](int limit, std::vector< std::list<std::pair<int,int>>>& paths) {
-            LNS2Plan(limit,paths);
+            return LNS2Plan(limit,paths);
             
         };
+    }
+    else if (planner_str == "eecbs") {
+        planner = [this](int limit, std::vector< std::list<std::pair<int,int>>>& paths) {
+            return ECBSplan(limit,paths); 
+        };
     } 
-	// else if (planner_str == "lacam3") {
-    //     planner = [this](int limit, auto commit_cut) {
-    //         LACAMplan(limit, commit_cut);
-    //     };
-    // } else {
-    //     std::cerr << "ERROR: Unknown planner type '" << planner_str << "'" << std::endl;
-    //     planner = [this](int limit, auto commit_cut) {
-    //         LNS2Plan(limit, commit_cut);
-    //     };
-    // }
+	else if (planner_str == "lacam3") {
+        planner = [this](int limit, std::vector< std::list<std::pair<int,int>>>& paths) {
+            return LACAMplan(limit, paths);
+        };
+    } else {
+        planner = [this](int limit, std::vector< std::list<std::pair<int,int>>>& paths) {
+            return LNS2Plan(limit,paths);
+            
+        };
+    }
     
     cmm_ct_active = static_cast<bool>(cmm_ct);
 }

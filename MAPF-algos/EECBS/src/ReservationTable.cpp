@@ -62,6 +62,9 @@ void ReservationTable::insert2SIT(int location, int t_min, int t_max)
 
 void ReservationTable::insertSoftConstraint2SIT(int location, int t_min, int t_max)
 {
+    if (sit[location].empty()) {
+        std::cout << "location causing error is occupied " << location << std::endl;
+    }
     assert(t_min >= 0 && t_min < t_max and !sit[location].empty());
     for (auto it = sit[location].begin(); it != sit[location].end(); ++it)
     {
