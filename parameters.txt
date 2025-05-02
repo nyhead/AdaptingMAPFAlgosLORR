@@ -1,2 +1,2 @@
-Planner: lacam3
+Planner: lns2
 Commit cut: 1

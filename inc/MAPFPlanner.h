@@ -60,7 +60,7 @@ public:
 	vector<std::pair<int, Action>> past_locs;
 	std::unordered_map<int,int> vertex_occupied;
 	std::mutex queue_mutex;
-	std::unique_ptr<std::thread> planner_thread;
+	std::thread planner_thread;
 	std::unique_ptr<ADG_namespace::ADG> adg;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
 	std::function<bool(int, std::vector< std::list<std::pair<int,int>>>&)> planner;

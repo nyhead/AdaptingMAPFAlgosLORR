@@ -324,7 +324,7 @@ namespace ADG_namespace {
         bool is_finished = false;
         std::vector<int> past_locs;
         std::vector<std::pair<int,int>> goals;
-        int lookahead = 1;
+        int lookahead = 10;
         std::vector<std::weak_ptr<Node>> commit_cut;
         
         std::vector<std::vector<std::shared_ptr<Node>>> plans;
