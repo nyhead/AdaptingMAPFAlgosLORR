@@ -16,12 +16,11 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
     // use the remaining entry time limit (after task scheduling) for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = preprocess_time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
     // DefaultPlanner::initialize(limit, env);
-	readParameters("parameters.txt");
+	readParameters(env->parameters_file);
 	return;
 }
 
 
-// plan using simple A* that ignores the time dimension
 void MAPFPlanner::plan(int time_limit,vector<Action> & actions) 
 {
     // use the remaining time after task schedule for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
@@ -101,7 +100,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
     auto findNewGoalLocation = [&](int start) -> int {
         int j_d = 0;
         // in eecbs, sipp might have paths coming through goals of other agents
-        int multiplier = 5;
+        int multiplier = 1;
         int y = get_y(start), x = get_x(start); 
         int nstart = y * env->cols + x;
         int ny = y, nx = x;
@@ -187,7 +186,7 @@ bool MAPFPlanner::LNS2Plan(int limit, std::vector< std::list<std::pair<int,int>>
     string statsFile = "stats.txt";               // output stats file
 
     // General experiment parameters.
-    double cutoffTime = limit;                   // cutoff time in seconds
+    double cutoffTime = 60;                   // cutoff time in seconds
     int screen = 1;                               // screen option (0: none; 1: LNS results; etc.)
     int seed = 0;                                 // random seed (0 by default)
 
@@ -357,24 +356,24 @@ bool MAPFPlanner::ECBSplan(int limit, std::vector<std::list<std::pair<int,int>>>
     //////////////////////////////////////////////////////////////////////
     // initialize the solver
 
-    ECBS ecbs(instance, true, 2);
+    ECBS ecbs(instance, true, 0);
     ecbs.setPrioritizeConflicts(true);
     ecbs.setDisjointSplitting(true);
     ecbs.setBypass(true);
     ecbs.setRectangleReasoning(true);
     ecbs.setCorridorReasoning(true);
     ecbs.setHeuristicType(h, h_hat);
-    ecbs.setTargetReasoning(true);
+    ecbs.setTargetReasoning(false);
     ecbs.setMutexReasoning(false);
     ecbs.setConflictSelectionRule(conflict);
     ecbs.setNodeSelectionRule(n);
     ecbs.setSavingStats(false);
-    ecbs.setHighLevelSolver(s, 1.2);
+    ecbs.setHighLevelSolver(s, 1.18);
     //////////////////////////////////////////////////////////////////////
     // run
     double runtime = 0;
     int lowerbound = 0;
-    int cutoffTime = 60;
+    int cutoffTime = limit;
 
     bool succ = false;
     try {
@@ -418,15 +417,13 @@ bool MAPFPlanner::ECBSplan(int limit, std::vector<std::list<std::pair<int,int>>>
 bool MAPFPlanner::LACAMplan(int limit, std::vector<std::list<std::pair<int,int>>>& paths) {
 	const std::string map_name = "default_map.txt";      
 	const std::string scen_name = "";                    
-	const std::string num_str = "1";                 
-	const std::string seed_str = "0";                    
-	const std::string verbose_str = "0";                   
-	const std::string time_limit_sec_str = "3";            
+	const std::string num_str = "1";                                   
+	const std::string verbose_str = "0";                              
 	const std::string output_name = "./build/result.txt";  
 	const bool log_short = false; 
 
 	// solver parameters defaults
-	const bool flg_no_all = false;
+	const bool flg_no_all = true;
 	const bool flg_no_star = false;
 	const std::string random_insert_prob1_str = "0.1";
 	const std::string random_insert_prob2_str = "0.01";
@@ -444,8 +441,8 @@ bool MAPFPlanner::LACAMplan(int limit, std::vector<std::list<std::pair<int,int>>
 
 	// Convert string parameters to numeric types
 	const auto verbose = std::stoi(verbose_str);
-	const auto time_limit_sec = std::stoi(time_limit_sec_str);
-	const auto seed = std::stoi(seed_str);
+	// const auto time_limit_sec = limit/1000;
+	const auto seed = 0;
 	const auto N = env->num_of_agents;
 
 
@@ -505,7 +502,7 @@ bool MAPFPlanner::LACAMplan(int limit, std::vector<std::list<std::pair<int,int>>
 	if (!ins->is_valid(1)) return succ;
 
 	// Solve the problem
-	const auto deadline = Deadline(time_limit_sec * 1000);
+	const auto deadline = Deadline(limit/1000);
 	const auto solution = solve(*ins, verbose - 1, &deadline, seed);
 	const auto comp_time_ms = deadline.elapsed_ms();
 
@@ -616,7 +613,7 @@ void MAPFPlanner::getActions(vector<Action>& actions)
         actions[i] = action;
 
         int remaining = (*adg)[i].size() - adg->past_locs[i];
-        if (remaining == adg->lookahead && (*adg)[i].size() >= (adg->lookahead+1)*2) {
+        if (remaining <= adg->lookahead && (*adg)[i].size() >= (adg->lookahead+1)*2) {
             replan_needed = true;
         }
     }

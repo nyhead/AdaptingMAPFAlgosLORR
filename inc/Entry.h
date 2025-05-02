@@ -13,6 +13,8 @@ public:
     MAPFPlanner* planner;
     TaskScheduler* scheduler;
 
+    string parameters_file;
+
 	Entry(SharedEnvironment* env): env(env)
     {
         planner = new MAPFPlanner(env);

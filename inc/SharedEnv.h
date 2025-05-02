@@ -37,5 +37,6 @@ public:
     // plan_start_time is updated when the simulation system call the entry plan function, its type is std::chrono::steady_clock::time_point
     TimePoint plan_start_time;
 
+    std::string parameters_file;
     SharedEnvironment(){}
 };
