@@ -15,6 +15,8 @@
 #include <functional>
 #include <boost/tokenizer.hpp>
 #include <string>
+#include <future>
+
 class MAPFPlanner
 {
 public:
@@ -30,10 +32,10 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	void readParameters(std::string file = "parameters.txt");
-	bool LNS2Plan(int limit, std::vector<std::list<std::pair<int,int>>>& paths);
+	std::vector<std::list<std::pair<int,int>>> LNS2Plan(int limit);
 	void findStartGoalLocations(std::vector<int>& start_locations, std::vector<int>& goal_locations);
-	bool LACAMplan(int limit,  std::vector<std::list<std::pair<int,int>>>& paths);
-	bool ECBSplan(int limit, std::vector<std::list<std::pair<int,int>>>& paths);
+	std::vector<std::list<std::pair<int,int>>> LACAMplan(int limit);
+	std::vector<std::list<std::pair<int,int>>> ECBSplan(int limit);
 	// void fillInstance()
 	Action determineAction(std::pair<int,int> curr, std::pair<int,int> next, int curr_orientation);
 	int determineOrientation(int y, int x);
@@ -63,8 +65,10 @@ public:
 	std::thread planner_thread;
 	std::unique_ptr<ADG_namespace::ADG> adg;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
-	std::function<bool(int, std::vector< std::list<std::pair<int,int>>>&)> planner;
+	std::function<std::vector<std::list<std::pair<int,int>>>(int)> planner;
+	std::future<std::vector<std::list<std::pair<int,int>>>> planner_future;
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
 	bool replan_needed = false;
+	
 };
