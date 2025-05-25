@@ -522,7 +522,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
     }
 
 	// Solve the problem
-	const auto deadline = Deadline(limit/1000);
+	const auto deadline = Deadline(limit);
 	const auto solution = solve(*ins, verbose - 1, &deadline, seed);
 	const auto comp_time_ms = deadline.elapsed_ms();
 
