@@ -7,6 +7,7 @@
 #include <iostream>
 #include <queue>
 #include <fstream>
+#include <algorithm>
 namespace ADG_namespace {
     enum class node_status { STAGED, ONGOING, COMPLETED };
 
@@ -119,7 +120,7 @@ namespace ADG_namespace {
                     auto it = goalMap.find(node_i->start);
                     if (it != goalMap.end()) {
                         for (auto& node_j : it->second) {
-                           
+                            
                             if (node_i->timestep <= node_j->timestep && node_i->id != node_j->id) {
                                 node_j->incoming_edges.push_back(node_i);
                                 break;                     
