@@ -229,7 +229,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit)
     string statsFile = "stats.txt";               // output stats file
 
     // General experiment parameters.
-    double cutoffTime = 60;                   // cutoff time in seconds
+    double cutoffTime = limit / 1000 + 1;                   // cutoff time in seconds
     int screen = 1;                               // screen option (0: none; 1: LNS results; etc.)
     int seed = 0;                                 // random seed (0 by default)
 
@@ -240,7 +240,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit)
     // Parameters for LNS.
     bool initLNS = true;                          // use LNS for initial solutions if needed
     int neighborSize = 8;                         // size of the neighborhood
-    int maxIterations = 0;                        // maximum number of iterations
+    int maxIterations = 1;                        // maximum number of iterations
     string initAlgo = "PP";                       // initial MAPF algorithm ("EECBS", "PP", etc.)
     string replanAlgo = "PP";                     // replanning MAPF algorithm ("EECBS", "CBS", "PP")
     string destoryStrategy = "Adaptive";          // heuristics for finding subgroups
@@ -447,7 +447,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
 	// solver parameters defaults
 	const bool flg_no_all = true;
 	const bool flg_no_star = false;
-	const std::string random_insert_prob1_str = "0.1";
+	const std::string random_insert_prob1_str = "0.001";
 	const std::string random_insert_prob2_str = "0.01";
 	const bool random_insert_init_node = false;
 	const bool flg_no_swap = false;
@@ -457,8 +457,8 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
 	const std::string scatter_margin_str = "10";
 	const bool flg_no_refiner = false;
 	const std::string refiner_num_str = "4";
-	const std::string recursive_rate_str = "0.5";
-	const std::string recursive_time_limit_str = "2000";
+	const std::string recursive_rate_str = "0.2";
+	const std::string recursive_time_limit_str = "1";
 	const std::string checkpoints_duration_str = "5";
 
 	// Convert string parameters to numeric types
@@ -492,6 +492,15 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
     findStartGoalLocations(start_locations, goal_locations);
     
 	for (int i = 0; i < env->num_of_agents; i++) {
+		if (start_locations[i] == goal_locations[i]) {
+			std::cout << "same start goal agent " << i << " " << get_y(start_locations[i]) << "," <<  get_x(start_locations[i]) << std::endl;
+			continue;
+		}
+		std::cout << "start agent " << i << " " << get_y(start_locations[i]) << "," <<  get_x(start_locations[i]);
+		std::cout << "\t goal agent " << i << " " << get_y(goal_locations[i]) << "," <<  get_x(goal_locations[i]) << std::endl;
+	}
+
+	for (int i = 0; i < env->num_of_agents; i++) {
 		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
         [&](const LACAM_PREFIX_Vertex* n) {
             return n->index == start_locations[i];
@@ -522,7 +531,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
     }
 
 	// Solve the problem
-	const auto deadline = Deadline(limit);
+	const auto deadline = Deadline(3000);
 	const auto solution = solve(*ins, verbose - 1, &deadline, seed);
 	const auto comp_time_ms = deadline.elapsed_ms();
 
