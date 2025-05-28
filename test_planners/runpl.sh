@@ -6,7 +6,7 @@ DEFAULT_PLANNER='eecbs'
 DEFAULT_NUM_AGENTS=30
 DEFAULT_PROBLEM='example_problems/random.domain/random_32_32_20_100.json'
 PARAMETERS_FILE='parameters.txt' 
-
+DEFAULT_LOOKAHEAD=3
 
 
 usage() {
@@ -15,6 +15,7 @@ usage() {
   echo "  -n : Number of agents (default: $DEFAULT_NUM_AGENTS)"
   echo "  -f : Problem JSON file path (default: $DEFAULT_PROBLEM)"
   echo "  -h : Display this help message"
+  echo " -l : Lookahead (default: $DEFAULT_LOOKAHEAD)"
   exit 1
 }
 
@@ -23,7 +24,7 @@ usage() {
 planner="$DEFAULT_PLANNER"
 num_agents="$DEFAULT_NUM_AGENTS"
 problem="$DEFAULT_PROBLEM"
-
+lookahead = "$DEFAULT_LOOKAHEAD"
 
 while getopts ":p:n:f:h" opt; do
   case ${opt} in
@@ -46,6 +47,9 @@ while getopts ":p:n:f:h" opt; do
           exit 1
       fi
       ;;
+    l )
+      lookahead=$OPTARG
+      ;;
     h )
       usage
       ;;
@@ -67,7 +71,7 @@ shift $((OPTIND -1))
 problem_basename=$(basename "$problem")
 
 problem_basename_noext="${problem_basename%.json}"
-out="test_planners/${planner}/${planner}_${num_agents}_${problem_basename_noext}.json" 
+out="test_planners/${planner}/${planner}_${num_agents}_${problem_basename_noext}_lookahead_${lookahead}.json" 
 
 
 
@@ -133,6 +137,6 @@ if [ ! -x "./build/lifelong" ]; then
     echo "Error: Planner executable './build/lifelong' not found or not executable." >&2
     exit 1
 fi
-./build/lifelong --parametersFile "$PARAMETERS_FILE" --inputFile "$temp_json" --output "$out" 
+./build/lifelong --parametersFile "$PARAMETERS_FILE" --lookahead "$lookahead" --inputFile "$temp_json" --output "$out" 
 
 echo "Script finished successfully."

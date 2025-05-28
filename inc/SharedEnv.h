@@ -38,5 +38,6 @@ public:
     TimePoint plan_start_time;
 
     std::string parameters_file;
+    int lookahead = 3;
     SharedEnvironment(){}
 };
