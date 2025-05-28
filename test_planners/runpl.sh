@@ -15,7 +15,7 @@ usage() {
   echo "  -n : Number of agents (default: $DEFAULT_NUM_AGENTS)"
   echo "  -f : Problem JSON file path (default: $DEFAULT_PROBLEM)"
   echo "  -h : Display this help message"
-  echo " -l : Lookahead (default: $DEFAULT_LOOKAHEAD)"
+  echo "  -l : Lookahead (default: $DEFAULT_LOOKAHEAD)"
   exit 1
 }
 
@@ -26,7 +26,7 @@ num_agents="$DEFAULT_NUM_AGENTS"
 problem="$DEFAULT_PROBLEM"
 lookahead = "$DEFAULT_LOOKAHEAD"
 
-while getopts ":p:n:f:h" opt; do
+while getopts ":p:n:f:l:h" opt; do
   case ${opt} in
     p )
       planner=$OPTARG
