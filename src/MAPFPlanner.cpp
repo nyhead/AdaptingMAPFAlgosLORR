@@ -29,6 +29,7 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
 		adg.reset();
         vector<list<pair<int,int>>> paths = planner(limit);
         adg = std::make_unique<ADG_namespace::ADG>(paths);
+        adg->lookahead = env->lookahead;
 	}
 
 
