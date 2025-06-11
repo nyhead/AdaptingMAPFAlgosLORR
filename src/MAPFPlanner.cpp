@@ -27,7 +27,9 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
     int limit = time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
 	if (!adg) {
 		adg.reset();
-        vector<list<pair<int,int>>> paths = planner(limit);
+        std::vector<int> start_locations, goal_locations;
+        findStartGoalLocations(start_locations, goal_locations);
+        vector<list<pair<int,int>>> paths = planner(limit, start_locations, goal_locations);
         adg = std::make_unique<ADG_namespace::ADG>(paths);
         adg->lookahead = env->lookahead;
 	}
@@ -47,8 +49,9 @@ void MAPFPlanner::plan(int time_limit,vector<Action> & actions)
         adg->computeCommitCut();
         adg->pruneAfterCommitCut(); // prepare for joining the new plan
         
-    
-        planner_future = std::async(std::launch::async,planner, limit);
+        std::vector<int> start_locations, goal_locations;
+        findStartGoalLocations(start_locations, goal_locations);
+        planner_future = std::async(std::launch::async,planner, limit, start_locations, goal_locations);
         replan_needed = false;
     }
     
@@ -84,12 +87,16 @@ bool MAPFPlanner::checkAllAgentsSameAdg() {
 
 int getSecondLocation(const SharedEnvironment* env, int agent_id) {
     int task_id = env->curr_task_schedule[agent_id];
-    if (task_id != -1 && env->task_pool.find(task_id) != env->task_pool.end()) {
-        const Task& task = env->task_pool.at(task_id);
-        if (task.locations.size() > 1) {
-            return task.locations[task.idx_next_loc+1];
-        }
-    }
+
+    if (task_id == -1) return -1;
+
+    auto it = env->task_pool.find(task_id);
+    if (it == env->task_pool.end()) return -1;
+
+    const Task& task = it->second;
+    if (task.idx_next_loc + 1 < static_cast<int>(task.locations.size()))
+        return task.locations[task.idx_next_loc + 1];
+
     return -1;
 }
 
@@ -215,7 +222,7 @@ void MAPFPlanner::findStartGoalLocations(std::vector<int>& start_locations, std:
         }
     }
 }
-std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit)
+std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations)
 {
     std::cout << "LNS PLAN" << std::endl;
     // Set default values for all parameters.
@@ -269,8 +276,9 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit)
 	instance.map_size = instance.num_of_cols*instance.num_of_rows;
 	instance.num_of_agents = env->num_of_agents;
 
-	findStartGoalLocations(instance.start_locations, instance.goal_locations);
-
+	// findStartGoalLocations(instance.start_locations, instance.goal_locations);
+    instance.start_locations = start_locations;
+    instance.goal_locations = goal_locations;
     // Choose and run the solver based on the default selection.
     std::vector<std::list<std::pair<int,int>>> paths(env->num_of_agents);
     bool succ = false;
@@ -348,7 +356,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit)
 
 
 
-std::vector<std::list<std::pair<int,int>>> MAPFPlanner::ECBSplan(int limit) {
+std::vector<std::list<std::pair<int,int>>> MAPFPlanner::ECBSplan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations) {
     high_level_solver_type s = high_level_solver_type::EES;
     EECBS_PREFIX_heuristics_type h = EECBS_PREFIX_heuristics_type::WDG;
     EECBS_PREFIX_heuristics_type h_hat = EECBS_PREFIX_heuristics_type::GLOBAL; // inadmissible heuristics
@@ -366,8 +374,9 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::ECBSplan(int limit) {
     instance.num_of_agents = env->num_of_agents;
     std::unordered_map<int, int> goal_location_exists;
     
-    findStartGoalLocations(instance.start_locations, instance.goal_locations);
-    
+    // findStartGoalLocations(instance.start_locations, instance.goal_locations);
+    instance.start_locations = start_locations;
+    instance.goal_locations = goal_locations;
 	for (int i = 0; i < env->num_of_agents; i++) {
 		if (instance.start_locations[i] == instance.goal_locations[i]) {
 			std::cout << "same start goal agent " << i << " " << instance.getRowCoordinate(instance.start_locations[i]) << "," <<  instance.getColCoordinate(instance.start_locations[i]) << std::endl;
@@ -437,7 +446,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::ECBSplan(int limit) {
 }
 
 
-std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
+std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations) {
 	const std::string map_name = "default_map.txt";      
 	const std::string scen_name = "";                    
 	const std::string num_str = "1";                                   
@@ -488,9 +497,9 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit) {
 		ins = std::make_shared<LACAM_PREFIX_Instance>(env->map, env->cols, env->rows, N);
 	ins->starts.clear();
 	ins->goals.clear();
-    std::vector<int> start_locations, goal_locations;
+    // std::vector<int> start_locations, goal_locations;
 
-    findStartGoalLocations(start_locations, goal_locations);
+    // findStartGoalLocations(start_locations, goal_locations);
     
 	for (int i = 0; i < env->num_of_agents; i++) {
 		if (start_locations[i] == goal_locations[i]) {
@@ -785,24 +794,19 @@ void MAPFPlanner::readParameters(std::string file) {
     std::transform(planner_str.begin(), planner_str.end(), planner_str.begin(),
                   [](unsigned char c){ return std::tolower(c); });
     std::cout << "Using planner: " << planner_str << std::endl;
-    
-    if (planner_str == "lns2") {
-        planner = [this](int limit) {
-            return LNS2Plan(limit);
-        };
-    }
-    else if (planner_str == "eecbs") {
-        planner = [this](int limit) {
-            return ECBSplan(limit); 
+
+    if (planner_str == "eecbs") {
+        planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
+            return ECBSplan(limit, start_locations, goal_locations); 
         };
     } 
 	else if (planner_str == "lacam3") {
-        planner = [this](int limit) {
-            return LACAMplan(limit);
+        planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
+            return LACAMplan(limit, start_locations, goal_locations);
         };
     } else {
-        planner = [this](int limit) {
-            return LNS2Plan(limit);
+        planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
+            return LNS2Plan(limit, start_locations, goal_locations);
         };
     }
     
