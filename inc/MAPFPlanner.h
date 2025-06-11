@@ -32,10 +32,10 @@ public:
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
 	void readParameters(std::string file = "parameters.txt");
-	std::vector<std::list<std::pair<int,int>>> LNS2Plan(int limit);
+	std::vector<std::list<std::pair<int,int>>> LNS2Plan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations);
 	void findStartGoalLocations(std::vector<int>& start_locations, std::vector<int>& goal_locations);
-	std::vector<std::list<std::pair<int,int>>> LACAMplan(int limit);
-	std::vector<std::list<std::pair<int,int>>> ECBSplan(int limit);
+	std::vector<std::list<std::pair<int,int>>> LACAMplan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations);
+	std::vector<std::list<std::pair<int,int>>> ECBSplan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations);
 	// void fillInstance()
 	Action determineAction(std::pair<int,int> curr, std::pair<int,int> next, int curr_orientation);
 	int determineOrientation(int y, int x);
@@ -65,7 +65,7 @@ public:
 	std::thread planner_thread;
 	std::unique_ptr<ADG_namespace::ADG> adg;
 	std::shared_ptr<LACAM_PREFIX_Instance> ins;
-	std::function<std::vector<std::list<std::pair<int,int>>>(int)> planner;
+	std::function<std::vector<std::list<std::pair<int,int>>>(int, std::vector<int> start_locations, std::vector<int> goal_locations)> planner;
 	std::future<std::vector<std::list<std::pair<int,int>>>> planner_future;
 	bool cmm_ct_active = false;
 	std::vector<int> agent_adg_index;
