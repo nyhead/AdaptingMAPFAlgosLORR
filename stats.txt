@@ -1,2 +1,0 @@
-num of agents,sum of costs,runtime,cost lowerbound,LNS2_PREFIX_MAPF algorithm
-20,447,0.04083,447,BCBS
