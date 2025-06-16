@@ -39,5 +39,7 @@ public:
 
     std::string parameters_file;
     int lookahead = 3;
+    std::string solver = "lns2";
+    int seed = 0;
     SharedEnvironment(){}
 };

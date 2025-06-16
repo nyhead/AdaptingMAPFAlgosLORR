@@ -16,7 +16,7 @@ void MAPFPlanner::initialize(int preprocess_time_limit)
     // use the remaining entry time limit (after task scheduling) for path planning, -PLANNER_TIMELIMIT_TOLERANCE for timing error tolerance;
     int limit = preprocess_time_limit - std::chrono::duration_cast<milliseconds>(std::chrono::steady_clock::now() - env->plan_start_time).count() - DefaultPlanner::PLANNER_TIMELIMIT_TOLERANCE;
     // DefaultPlanner::initialize(limit, env);
-	readParameters(env->parameters_file);
+	readParameters();
 	return;
 }
 
@@ -239,7 +239,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit, std:
     // General experiment parameters.
     double cutoffTime = limit / 1000 + 1;                   // cutoff time in seconds
     int screen = 1;                               // screen option (0: none; 1: LNS results; etc.)
-    int seed = 0;                                 // random seed (0 by default)
+    int seed = env->seed;                                 // random seed (0 by default)
 
     // Solver selection and options.
     string solverType = "LNS";                    // choose among "LNS", "A-BCBS", "A-EECBS"
@@ -264,7 +264,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit, std:
     pipp_option.winPIBTSoft = winPibtSoftmode;
 
     // Seed the random number generator.
-    srand(seed); // Note: If seed is zero this call may be redundant.
+    srand(seed);
 
     // Create the instance from the map and agents files.
     // Instance instance(mapFile, agentsFile, agentNum);
@@ -473,7 +473,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit, std
 
 	// Convert string parameters to numeric types
 	const auto verbose = std::stoi(verbose_str);
-	const auto seed = 0;
+	const auto seed = env->seed;
 	const auto N = env->num_of_agents;
 
 	// Set solver parameters based on defaults
@@ -751,56 +751,15 @@ Action MAPFPlanner::determineAction(std::pair<int,int> curr, std::pair<int,int> 
 	return action;
 }
 
-void MAPFPlanner::readParameters(std::string file) {
+void MAPFPlanner::readParameters() {
     planner = nullptr;
-    
-    std::ifstream p_file(file);
-    if (!p_file.is_open()) {
-        std::cerr << "ERROR: Could not open " << file << std::endl;
-        return;
-    }
-    
-    std::string line;
-    boost::char_separator<char> sep(":");
-    std::string planner_str = "";
-    int cmm_ct = 0;
-    
-    while (std::getline(p_file, line)) {
-        std::cout << "Reading line: " << line << std::endl;
-        boost::tokenizer<boost::char_separator<char>> tok(line, sep);
-        auto tok_iter = tok.begin();
-        if (tok_iter != tok.end()) {
-            std::string key = *tok_iter;
-            // Trim whitespace
-            key.erase(0, key.find_first_not_of(" \t"));
-            key.erase(key.find_last_not_of(" \t") + 1);
-            
-            if (key == "Planner" && ++tok_iter != tok.end()) {
-                planner_str = *tok_iter;
-                planner_str.erase(0, planner_str.find_first_not_of(" \t"));
-                planner_str.erase(planner_str.find_last_not_of(" \t") + 1);
-                std::cout << "Found planner: " << planner_str << std::endl;
-            } else if (key == "Commit cut" && ++tok_iter != tok.end()) {
-                std::string value = *tok_iter;
-                value.erase(0, value.find_first_not_of(" \t"));
-                value.erase(value.find_last_not_of(" \t") + 1);
-                cmm_ct = std::stoi(value);
-                std::cout << "Found commit cut: " << cmm_ct << std::endl;
-            }
-        }
-    }
-    p_file.close();
-    
-    std::transform(planner_str.begin(), planner_str.end(), planner_str.begin(),
-                  [](unsigned char c){ return std::tolower(c); });
-    std::cout << "Using planner: " << planner_str << std::endl;
 
-    if (planner_str == "eecbs") {
+    if (env->solver == "eecbs") {
         planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
             return ECBSplan(limit, start_locations, goal_locations); 
         };
     } 
-	else if (planner_str == "lacam3") {
+	else if (env->solver  == "lacam3") {
         planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
             return LACAMplan(limit, start_locations, goal_locations);
         };
@@ -810,5 +769,5 @@ void MAPFPlanner::readParameters(std::string file) {
         };
     }
     
-    cmm_ct_active = static_cast<bool>(cmm_ct);
+    cmm_ct_active = true;
 }

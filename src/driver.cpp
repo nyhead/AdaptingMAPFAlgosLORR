@@ -53,8 +53,9 @@ int main(int argc, char **argv)
         ("preprocessTimeLimit,p", po::value<int>()->default_value(30000), "the time limit for preprocessing in milliseconds")
         ("logFile,l", po::value<std::string>()->default_value(""), "redirect stdout messages into the specified log file")
         ("logDetailLevel,d", po::value<int>()->default_value(1), "the minimum severity level of log messages to display, 1--showing all the messages, 2--showing warnings and fatal errors, 3--showing fatal errors only")
-        ("parametersFile", po::value<std::string>()->default_value("parameters.txt"), "parameters file")
-        ("lookahead", po::value<int>()->default_value(3), "lookahead");
+        ("lookahead", po::value<int>()->default_value(3), "lookahead")
+        ("seed", po::value<int>()->default_value(0), "random seed")
+        ("solver", po::value<std::string>()->default_value("lns2"), "solver name");
     clock_t start_time = clock();
     po::store(po::parse_command_line(argc, argv, desc), vm);
 
@@ -119,14 +120,9 @@ int main(int argc, char **argv)
     Grid grid(base_folder + map_path);
 
     planner->env->map_name = map_path.substr(map_path.find_last_of("/") + 1);
-    if (vm.count("parametersFile")) {
-        planner->env->parameters_file = vm["parametersFile"].as<std::string>();
-    } else {
-        std::cerr << "Error: --parametersFile was not specified." << std::endl;
-        return 1;
-    }
     
     planner->env->lookahead = vm["lookahead"].as<int>();
+    planner->env->seed = vm["seed"].as<int>();
 
     string file_storage_path = vm["fileStoragePath"].as<std::string>();
     if (file_storage_path==""){

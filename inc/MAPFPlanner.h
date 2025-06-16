@@ -31,7 +31,7 @@ public:
 
     // return next states for all agents
     virtual void plan(int time_limit, std::vector<Action> & plan);
-	void readParameters(std::string file = "parameters.txt");
+	void readParameters();
 	std::vector<std::list<std::pair<int,int>>> LNS2Plan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations);
 	void findStartGoalLocations(std::vector<int>& start_locations, std::vector<int>& goal_locations);
 	std::vector<std::list<std::pair<int,int>>> LACAMplan(int limit, std::vector<int> start_locations, std::vector<int> goal_locations);
