@@ -10,7 +10,7 @@ void schedule_initialize(int preprocess_time_limit, SharedEnvironment* env)
 {
     // cout<<"schedule initialise limit" << preprocess_time_limit<<endl;
     DefaultPlanner::init_heuristics(env);
-    mt.seed(0);
+    mt.seed(env->seed);
     return;
 }
 

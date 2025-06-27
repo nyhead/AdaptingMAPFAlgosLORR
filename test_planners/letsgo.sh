@@ -1,6 +1,3 @@
-for i in {20..100..20}; do
-  for j in lns2; do
-    nohup bash test_planners/runpl.sh -l 3 -p "$j" -n "$i" -f example_problems/game.domain/brc202d_500.json &
-  done
-done
-
+parallel --jobs 10 --eta --colsep '\t' \
+  'bash test_planners/runpl.sh -p {3} -n {2} -f {1} -l {5} -s {4}' \
+  :::: test_planners/parameters.tsv

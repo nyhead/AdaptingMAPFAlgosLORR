@@ -1,0 +1,4 @@
+Seq	Host	Starttime	JobRuntime	Send	Receive	Exitval	Signal	Command
+1	:	1750935988.538	     0.006	0	0	126	0	example_problems/city.domain/paris_1_256_250.json 20 lns2 3704 3 bash runpl.sh -p {planner} -n {agents} -f {problem} -l {lookahead} -s {seed}
+2	:	1750935988.542	     0.009	0	0	126	0	example_problems/city.domain/paris_1_256_250.json 20 lacam3 3704 3 bash runpl.sh -p {planner} -n {agents} -f {problem} -l {lookahead} -s {seed}
+3	:	1750935988.545	     0.007	0	0	126	0	example_problems/city.domain/paris_1_256_250.json 40 eecbs 3704 3 bash runpl.sh -p {planner} -n {agents} -f {problem} -l {lookahead} -s {seed}

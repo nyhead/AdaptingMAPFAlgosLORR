@@ -237,7 +237,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit, std:
     string statsFile = "stats.txt";               // output stats file
 
     // General experiment parameters.
-    double cutoffTime = limit / 1000 + 1;                   // cutoff time in seconds
+    double cutoffTime = 6000;                   // cutoff time in seconds
     int screen = 1;                               // screen option (0: none; 1: LNS results; etc.)
     int seed = env->seed;                                 // random seed (0 by default)
 
@@ -307,10 +307,8 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LNS2Plan(int limit, std:
 
 			check = true;
             lns.validateSolution();
-            lns.writePathsToFile(outputPathsFile);
         }
-        lns.writeResultToFile(outputFile);
-        lns.writeIterStatsToFile(statsFile);
+
     }
     else if (solverType == "A-BCBS")  // Anytime BCBS (w, 1)
     {
@@ -386,7 +384,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::ECBSplan(int limit, std:
 		std::cout << "\t goal agent " << i << " " << instance.getRowCoordinate(instance.goal_locations[i]) << "," <<  instance.getColCoordinate(instance.goal_locations[i]) << std::endl;
 	}
 
-    int restart = 1;
+    int restart = 0;
     int runs = 1 + restart;
     //////////////////////////////////////////////////////////////////////
     // initialize the solver
@@ -501,14 +499,14 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit, std
 
     // findStartGoalLocations(start_locations, goal_locations);
     
-	for (int i = 0; i < env->num_of_agents; i++) {
-		if (start_locations[i] == goal_locations[i]) {
-			std::cout << "same start goal agent " << i << " " << get_y(start_locations[i]) << "," <<  get_x(start_locations[i]) << std::endl;
-			continue;
-		}
-		std::cout << "start agent " << i << " " << get_y(start_locations[i]) << "," <<  get_x(start_locations[i]);
-		std::cout << "\t goal agent " << i << " " << get_y(goal_locations[i]) << "," <<  get_x(goal_locations[i]) << std::endl;
-	}
+	// for (int i = 0; i < env->num_of_agents; i++) {
+	// 	if (start_locations[i] == goal_locations[i]) {
+	// 		std::cout << "same start goal agent " << i << " " << get_y(start_locations[i]) << "," <<  get_x(start_locations[i]) << std::endl;
+	// 		continue;
+	// 	}
+	// 	std::cout << "start agent " << i << " " << get_y(start_locations[i]) << "," <<  get_x(start_locations[i]);
+	// 	std::cout << "\t goal agent " << i << " " << get_y(goal_locations[i]) << "," <<  get_x(goal_locations[i]) << std::endl;
+	// }
 
 	for (int i = 0; i < env->num_of_agents; i++) {
 		auto start = std::find_if(ins->G->V.begin(), ins->G->V.end(),
@@ -541,7 +539,7 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit, std
     }
 
 	// Solve the problem
-	const auto deadline = Deadline(3000);
+	const auto deadline = Deadline(6000);
 	const auto solution = solve(*ins, verbose - 1, &deadline, seed);
 	const auto comp_time_ms = deadline.elapsed_ms();
 
@@ -558,8 +556,8 @@ std::vector<std::list<std::pair<int,int>>> MAPFPlanner::LACAMplan(int limit, std
 	}
 
 	// Post processing: print stats and write log
-	print_stats(verbose, &deadline, *ins, solution, comp_time_ms);
-	make_log(*ins, solution, output_name, comp_time_ms, map_name, seed, log_short);
+	// print_stats(verbose, &deadline, *ins, solution, comp_time_ms);
+	// make_log(*ins, solution, output_name, comp_time_ms, map_name, seed, log_short);
 	
 	std::vector<std::list<std::pair<int,int>>> paths(N);
 	for (const auto& s : solution) {
@@ -763,7 +761,8 @@ void MAPFPlanner::readParameters() {
         planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
             return LACAMplan(limit, start_locations, goal_locations);
         };
-    } else {
+    } 
+    else {
         planner = [this](int limit,  std::vector<int> start_locations, std::vector<int> goal_locations) {
             return LNS2Plan(limit, start_locations, goal_locations);
         };
