@@ -123,7 +123,7 @@ int main(int argc, char **argv)
     
     planner->env->lookahead = vm["lookahead"].as<int>();
     planner->env->seed = vm["seed"].as<int>();
-
+    planner->env->solver = vm["solver"].as<std::string>();
     string file_storage_path = vm["fileStoragePath"].as<std::string>();
     if (file_storage_path==""){
       char const* tmp = getenv("LORR_LARGE_FILE_STORAGE_PATH");

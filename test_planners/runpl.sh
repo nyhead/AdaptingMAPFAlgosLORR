@@ -7,6 +7,7 @@ DEFAULT_NUM_AGENTS=30
 DEFAULT_PROBLEM='example_problems/random.domain/random_32_32_20_100.json'
 PARAMETERS_FILE='parameters.txt' 
 DEFAULT_LOOKAHEAD=3
+DEFAULT_SEED=0
 
 
 usage() {
@@ -16,6 +17,7 @@ usage() {
   echo "  -f : Problem JSON file path (default: $DEFAULT_PROBLEM)"
   echo "  -h : Display this help message"
   echo "  -l : Lookahead (default: $DEFAULT_LOOKAHEAD)"
+  echo "  -s : Seed (default: $DEFAULT_SEED)"
   exit 1
 }
 
@@ -24,9 +26,9 @@ usage() {
 planner="$DEFAULT_PLANNER"
 num_agents="$DEFAULT_NUM_AGENTS"
 problem="$DEFAULT_PROBLEM"
-lookahead = "$DEFAULT_LOOKAHEAD"
-
-while getopts ":p:n:f:l:h" opt; do
+lookahead="$DEFAULT_LOOKAHEAD"
+seed="$DEFAULT_SEED"
+while getopts ":p:n:f:l:s:h" opt; do
   case ${opt} in
     p )
       planner=$OPTARG
@@ -50,6 +52,9 @@ while getopts ":p:n:f:l:h" opt; do
     l )
       lookahead=$OPTARG
       ;;
+    s )
+      seed=$OPTARG
+      ;;
     h )
       usage
       ;;
@@ -71,33 +76,21 @@ shift $((OPTIND -1))
 problem_basename=$(basename "$problem")
 
 problem_basename_noext="${problem_basename%.json}"
-out="test_planners/${planner}/${planner}_${num_agents}_${problem_basename_noext}_lookahead_${lookahead}.json" 
+out="test_planners/${seed}/${planner}/${problem_basename_noext}/${lookahead}/${planner}_${num_agents}_${problem_basename_noext}_lookahead_${lookahead}_seed_${seed}.json" 
 
-
+if [[ ! -d "test_planners/${seed}/${planner}/${problem_basename_noext}/${lookahead}/" ]]; then
+  mkdir -p "test_planners/${seed}/${planner}/${problem_basename_noext}/${lookahead}/"
+elif [[ -f "$out" ]]; then
+  echo "already exists"
+  exit 0
+fi
 
 echo "--- Configuration ---"
 echo "Planner: $planner"
 echo "Number of Agents: $num_agents"
 echo "Problem File: $problem"
-echo "Parameters File: $PARAMETERS_FILE"
 echo "Output File: $out"
 echo "---------------------"
-
-
-
-
-echo "Updating planner in $PARAMETERS_FILE to: $planner"
-PARAMETERS_FILE="${PARAMETERS_FILE%.*}"
-
-if [ -f "$PARAMETERS_FILE.txt" ]; then
-    PARAMETERS_FILE_N="$(basename $PARAMETERS_FILE)_$planner_$num_agents.txt"
-    sed "s/\(^Planner: \).*/\1$planner/" "$PARAMETERS_FILE.txt" > "$PARAMETERS_FILE_N"
-    PARAMETERS_FILE="$PARAMETERS_FILE_N"
-    
-    
-else
-    echo "Warning: Parameters file '$PARAMETERS_FILE' not found. Skipping update."
-fi
 
 
 
@@ -137,6 +130,6 @@ if [ ! -x "./build/lifelong" ]; then
     echo "Error: Planner executable './build/lifelong' not found or not executable." >&2
     exit 1
 fi
-./build/lifelong --parametersFile "$PARAMETERS_FILE" --lookahead "$lookahead" --inputFile "$temp_json" --output "$out" 
+./build/lifelong --solver "$planner" --seed "$seed" --lookahead "$lookahead" --inputFile "$temp_json" --output "$out"
 
 echo "Script finished successfully."

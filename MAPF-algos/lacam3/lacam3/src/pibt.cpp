@@ -26,7 +26,7 @@ bool LACAM_PREFIX_PIBT::set_new_config(const LACAM_PREFIX_Config &Q_from, LACAM_
   // setup cache & constraints check
   for (auto i = 0; i < N; ++i) {
     // set occupied now
-    std::cout << "setting occupied now error agent " << i << " Q_from[i]->id " << Q_from[i]->id << std::endl;
+    // std::cout << "setting occupied now error agent " << i << " Q_from[i]->id " << Q_from[i]->id << std::endl;
     occupied_now[Q_from[i]->id] = i;
 
     // set occupied next
