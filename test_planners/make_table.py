@@ -1,7 +1,7 @@
 
 seeds      = [3704,106,1259,2082,2795]
 agents     = range(20, 101, 20)                     # 20 40 60 80 100
-planners   = ['eecbs']
+planners   = ['lns2']
 problems   = [
     'example_problems/city.domain/paris_1_256_250.json',
     'example_problems/game.domain/brc202d_500.json',
