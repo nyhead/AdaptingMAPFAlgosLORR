@@ -64,7 +64,7 @@ public:
 	std::mutex queue_mutex;
 	std::thread planner_thread;
 	std::unique_ptr<ADG_namespace::ADG> adg;
-	std::shared_ptr<LACAM_PREFIX_Instance> ins;
+	// std::shared_ptr<LACAM_PREFIX_Instance> ins;
 	std::function<std::vector<std::list<std::pair<int,int>>>(int, std::vector<int> start_locations, std::vector<int> goal_locations)> planner;
 	std::future<std::vector<std::list<std::pair<int,int>>>> planner_future;
 	bool cmm_ct_active = false;

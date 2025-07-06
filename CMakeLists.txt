@@ -3,7 +3,7 @@ project(lifelong)
 cmake_minimum_required(VERSION 3.16)
 set(CMAKE_CXX_STANDARD 17)
 
-set(CMAKE_EXE_LINKER_FLAGS)
+# set(CMAKE_EXE_LINKER_FLAGS)
 
 # Set the default value of PYTHON to false
 option(PYTHON "Enable Python" OFF)
@@ -13,14 +13,52 @@ if(PYTHON)
 else()
     set(PYTHON_FLAG 0)
 endif()
+# Sanitizer options
+option(ENABLE_ASAN "Enable AddressSanitizer" ON)
+option(ENABLE_TSAN "Enable ThreadSanitizer" ON)
+option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" ON)
 
+# AddressSanitizer (detects memory errors, buffer overflows, use-after-free, etc.)
+if(ENABLE_ASAN)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address -fno-omit-frame-pointer -g")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fsanitize=address")
+endif()
+
+# ThreadSanitizer (detects data races and threading issues)
+if(ENABLE_TSAN)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=thread -fno-omit-frame-pointer -g")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fsanitize=thread")
+endif()
+
+# UndefinedBehaviorSanitizer (detects undefined behavior like out-of-bounds access)
+if(ENABLE_UBSAN)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=undefined -fno-omit-frame-pointer -g")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fsanitize=undefined")
+endif()
+
+# Debug build with all sanitizers (use this for development)
+option(ENABLE_ALL_SANITIZERS "Enable all sanitizers for debug builds" OFF)
+if(ENABLE_ALL_SANITIZERS)
+    # Note: Don't use ASAN and TSAN together - they conflict
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fsanitize=address,undefined")
+endif()
+
+# Alternative: Automatically enable sanitizers in Debug mode
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fsanitize=address,undefined")
+endif()
+
+# Your existing linker flags
+set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
 
 # Print the value of PYTHON
 message(STATUS "PYTHON: ${PYTHON}")
 
 IF(NOT CMAKE_BUILD_TYPE)
-    # SET(CMAKE_BUILD_TYPE "DEBUG")
-    SET(CMAKE_BUILD_TYPE "RELEASE")
+    SET(CMAKE_BUILD_TYPE "DEBUG")
+    # SET(CMAKE_BUILD_TYPE "RELEASE")
     #SET(CMAKE_BUILD_TYPE "RELWITHDEBINFO")
     #SET(CMAKE_BUILD_TYPE "MINSIZEREL")
 ENDIF()

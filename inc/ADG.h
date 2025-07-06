@@ -64,38 +64,52 @@ namespace ADG_namespace {
                     v->start = p;
                     v->status = node_status::STAGED;
                     if (adjoin) {
-                        if (auto cmt_n = commit_cut[i].lock()) {
-                            v->timestep = (max_timestep+1);
-                            cmt_n->edges.push_back(v);
-                            v->incoming_edges.push_back(cmt_n);
+                            // Check if commit_cut is properly sized and the weak_ptr is valid
+                            if (i < commit_cut.size()) {
+                                if (auto cmt_n = commit_cut[i].lock()) {
+                                    // std::cout << "i is " << i << std::endl; 
+                                    v->timestep = (max_timestep + 1);
+                                    cmt_n->edges.push_back(v);
+                                    v->incoming_edges.push_back(cmt_n);
+                                } else {
+                                    // std::cout << "ADG Warning: commit_cut[" << i << "] is expired or null, using default timestep" << std::endl;
+                                    v->timestep =(max_timestep + 1);
+                                    past_locs[i] = 0;
+                                    plans[i].clear();
+                                }
+                            } else {
+                                // std::cout << "ADG Warning: commit_cut index " << i << " out of range (size: " << commit_cut.size() << ")" << std::endl;
+                                v->timestep = (max_timestep + 1);
+                                past_locs[i] = 0;
+                                plans[i].clear();
+                            }
+                        }
+                        std::shared_ptr<Node> v_prev = nullptr;
+                        if (paths[i].size() == 1) {
+                            v->goal = std::make_pair(p.first, p.second);
+                            plans[i].push_back(v);
+                            continue;
+                        }
+                        ++it; // Move to the next point in the path
+                        for (int k = 1; it != paths[i].end(); ++it, ++k) {
+                            std::pair<int, int> p_k = *it;
+                            v->goal = p_k;
+                            plans[i].push_back(v);
+                        
+                            if (v_prev) {
+                                v_prev->edges.push_back(v); // Add Type 1 dependency
+                            }
+                            v_prev = v;
+        
+                            p = p_k;
+                            v = std::make_shared<Node>();
+                            v->id = i;
+                            v->start = p;
+                            v->timestep = v_prev->timestep + 1;
+                            v->status = node_status::STAGED;
+                            v->incoming_edges.push_back(v_prev);
                         }
                     }
-                    std::shared_ptr<Node> v_prev = nullptr;
-                    if (paths[i].size() == 1) {
-                        v->goal = std::make_pair(p.first, p.second);
-                        plans[i].push_back(v);
-                        continue;
-                    }
-                    ++it; // Move to the next point in the path
-                    for (int k = 1; it != paths[i].end(); ++it, ++k) {
-                        std::pair<int, int> p_k = *it;
-                        v->goal = p_k;
-                        plans[i].push_back(v);
-                    
-                        if (v_prev) {
-                            v_prev->edges.push_back(v); // Add Type 1 dependency
-                        }
-                        v_prev = v;
-    
-                        p = p_k;
-                        v = std::make_shared<Node>();
-                        v->id = i;
-                        v->start = p;
-                        v->timestep = v_prev->timestep + 1;
-                        v->status = node_status::STAGED;
-                        v->incoming_edges.push_back(v_prev);
-                    }
-                }
           
 
             // Map goal coordinates to a vector of nodes that have that goal.
@@ -282,7 +296,11 @@ namespace ADG_namespace {
 
         void computeCommitCut() {
             auto desired = computeDesiredSet();
-            
+            // std::cout << "Desired set size: " << desired.size() << std::endl;
+            // std::cout << "Plans size: " << plans.size() << std::endl;
+            for (int i = 0; i < plans.size(); i++) {
+                // std::cout << "Agent " << i << " plan size: " << plans[i].size() << ", past_locs: " << past_locs[i] << std::endl;
+            }
             // reachable set is the superset of committed nodes
             std::unordered_set<std::shared_ptr<Node>> reachable;
             // find all reachable nodes from the desired set by going backwars
@@ -301,12 +319,14 @@ namespace ADG_namespace {
             }
             commit_cut.clear();
             commit_cut.resize(plans.size());
+            
+            // std::cout << "Reachable set size: " << reachable.size() << std::endl;
 
             // selecting the node with max timestep (latest) to ensure new plan doesn't have dependencies to the old plan
             for (int j = 0; j < plans.size(); j++) {
                 std::shared_ptr<Node> latest = nullptr;
                 for (auto p: reachable) {
-                    // std::cout << "reachable id " << p->id << std::endl;
+                    // // std::cout << "reachable id " << p->id << std::endl;
                     if (p->id != j) continue;
                     if (!latest || p->timestep >= latest->timestep) { 
                         latest = p;
@@ -314,10 +334,18 @@ namespace ADG_namespace {
 
                 }
                 if (!latest) {
-                    latest = plans[j].back();
+                    if (!plans[j].empty()) {
+                            latest = plans[j].back();
+                            // std::cout << "Warning: No reachable node found for agent " << j << ", using last node in plan" << std::endl;
+                        } else {
+                            // std::cout << "Error: No plan exists for agent " << j << std::endl;
+                            continue;
+                    }
                 }
                 commit_cut[j] = std::weak_ptr<Node>(latest);
+                // std::cout << "Agent " << j << " commit_cut set to node at timestep " << latest->timestep << std::endl;
             }
+            // std::cout << "Final commit_cut size: " << commit_cut.size() << std::endl;
         }
 
 
