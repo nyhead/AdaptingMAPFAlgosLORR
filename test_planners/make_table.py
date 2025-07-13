@@ -49,7 +49,7 @@ sortation_scale = {
 
 game_scale = {
     "seeds"      : [3704, 106, 1259, 2082, 2795],
-    "agents"     : [200,300],
+    "agents"     : [50,100,200,300, 400],
     "planners"   : ["lacam3",  "lns2", "eecbs"],
     "problems"   : ["example_problems/game.domain/brc202d_500.json"],
     "lookaheads" : [10],
@@ -57,14 +57,14 @@ game_scale = {
 
 paris_scale = {
     "seeds"      : [3704, 106, 1259, 2082, 2795],
-    "agents"     : [150,200,250],
+    "agents"     : [50,100,150,200,250],
     "planners"   : ["lacam3", "lns2", "eecbs"],
     "problems"   : ["example_problems/city.domain/paris_1_256_250.json"],
     "lookaheads" : [10],
 }
 
 
-instances = [game, paris, random_inst, sortation_scale, game_scale, paris_scale]
+instances = [ sortation_scale, game_scale, paris_scale]
 
 for i in instances:
     for seed in i['seeds']:
