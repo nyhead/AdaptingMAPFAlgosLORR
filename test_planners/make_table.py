@@ -4,7 +4,7 @@ from itertools import product
 seeds = [0,106,1197,1259,1431,3704,2082,2795,2263,2915]
 
 lookaheads = [3,6,10,12,24]
-planners = ["eecbs", "lns2"]
+planners = ["lacam3", "eecbs", "lns2"]
 agents = [20,40,60, 80, 100]
 sortation = {
     "seeds"      : [3704, 106, 1259, 2082, 2795],
@@ -68,12 +68,12 @@ paris_scale = {
 }
 
 
-instances = [ random_inst, game, paris]
+instances = [sortation_scale, game_scale, paris_scale]
 
 for i in instances:
     for seed in seeds:
-        for look in lookaheads:
+        for look in i['lookaheads']:
             for problem in i['problems']:
-                for n in agents:
-                    for planner in planners:
+                for n in i['agents']:
+                    for planner in ["lacam3"]:
                         print(f"{problem}\t{n}\t{planner}\t{seed}\t{look}")
