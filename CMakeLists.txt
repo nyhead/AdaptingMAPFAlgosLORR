@@ -14,9 +14,9 @@ else()
     set(PYTHON_FLAG 0)
 endif()
 # Sanitizer options
-option(ENABLE_ASAN "Enable AddressSanitizer" ON)
-option(ENABLE_TSAN "Enable ThreadSanitizer" ON)
-option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" ON)
+option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
+option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
 
 # AddressSanitizer (detects memory errors, buffer overflows, use-after-free, etc.)
 if(ENABLE_ASAN)
